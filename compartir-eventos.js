@@ -705,8 +705,14 @@
     }
     function updateDraftPreview(){
         const state=previewStates.get("__draft__");if(!state)return;
-        state.event=readDraftEvent();if(state.redraw)state.redraw().catch(error=>console.warn("No se pudo actualizar la vista previa:",error));
-        clearTimeout(draftSearchTimer);draftSearchTimer=setTimeout(refreshDraftImages,500);
+        const previousName=normalizeTitle(state.event?.name||"");
+        state.event=readDraftEvent();
+        if(state.redraw)state.redraw().catch(error=>console.warn("No se pudo actualizar la vista previa:",error));
+        const titleChanged=normalizeTitle(state.event.name||"")!==previousName;
+        if(titleChanged){
+            clearTimeout(draftSearchTimer);
+            draftSearchTimer=setTimeout(refreshDraftImages,500);
+        }
     }
     function closeDraftPreview(){
         clearTimeout(draftSearchTimer);draftSearchSequence++;
