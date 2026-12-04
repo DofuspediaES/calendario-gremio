@@ -3157,6 +3157,33 @@ async function initApp() {
 
     console.log("🚀 Iniciando Calendario WabbitAPP...");
 
+    // Si Supabase rechaza la vinculación porque Discord ya pertenece
+    // a otra cuenta, iniciar sesión con esa identidad existente.
+    const authCallbackParams = new URLSearchParams(window.location.hash.slice(1));
+
+    if (authCallbackParams.get("error_code") === "identity_already_exists") {
+        window.history.replaceState(
+            {},
+            document.title,
+            window.location.pathname + window.location.search
+        );
+
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+            provider: "discord",
+            options: {
+                redirectTo: window.location.origin + window.location.pathname,
+                scopes: "identify email"
+            }
+        });
+
+        if (error) {
+            console.error("No se pudo iniciar sesión con Discord:", error);
+            alert("Discord ya está vinculado a otra cuenta, pero no se pudo iniciar sesión. Inténtalo de nuevo.");
+        }
+
+        return;
+    }
+
     // 1. Comprobar / crear sesión anónima
     const loggedIn = await loginAnonymous();
 
