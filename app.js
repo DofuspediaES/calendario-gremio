@@ -2366,7 +2366,7 @@ function renderEvents() {
             <div class="participants-box">
 
                 <strong>
-                    👥 Participantes
+                    👥 Cupos: ${count}
                 </strong>
 
 
