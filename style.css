@@ -49,6 +49,8 @@ button:not(:disabled):active { transform:scale(.97); }
 .day.empty { background:#181818; cursor:default; }
 .day-number { display:inline-flex; width:29px; height:29px; align-items:center; justify-content:center; border-radius:50%; font-size:12px; color:#cfcfcf; }
 .day.today .day-number { background:var(--orange); color:#171717; font-weight:bold; box-shadow:0 0 0 3px rgba(242,140,40,.12); }
+.calendar-more-toggle { display:block; margin:5px auto 0; padding:0 7px; border:0; background:transparent; color:#c5b285; font-size:19px; line-height:18px; font-weight:bold; cursor:pointer; }
+.calendar-more-toggle:hover { color:#fff; }
 .calendar-event { margin-top:5px; padding:5px 6px; border-radius:5px; background:#2b2b2b; border-left:3px solid #777; font-size:11px; overflow:hidden; transition:background .2s ease,transform .15s ease; }
 .calendar-event:hover { background:#333; transform:translateX(1px); }
 .calendar-event.dungeon,.calendar-event.type-dungeon { border-left-color:#9b59b6; }
