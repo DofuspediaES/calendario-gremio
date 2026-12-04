@@ -123,7 +123,7 @@
     function updateCapacityLabels(){
         list?.querySelectorAll(".capacity").forEach(function(el){
             const value=el.textContent.trim();
-            if(!value.startsWith("👥 Cupos")) el.textContent=value.replace(/^👥\\s*/,"👥 Cupos ");
+            if(!value.startsWith("👥 Cupos")) el.textContent=value.replace("👥","👥 Cupos");
         });
     }
     updateCapacityLabels();
