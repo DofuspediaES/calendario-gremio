@@ -30,22 +30,22 @@ const supabaseClient = window.supabase.createClient(
 
 const btnConectarDiscord = document.getElementById("discordButton"); // Asegúrate de que este sea el ID de tu botón
 
-supabaseClient.auth.getSession().then(({ data: { session } }) => {
-    if (session) {
-        console.log("Sesión detectada al recargar:", session.user);
-        if (btnConectarDiscord) btnConectarDiscord.style.display = "none";
-    } else {
-        console.log("No hay sesión activa.");
-        if (btnConectarDiscord) btnConectarDiscord.style.display = "block";
+function updateDiscordButtonState(session) {
+    const hasDiscordIdentity = session?.user?.identities?.some(
+        identity => identity.provider === "discord"
+    );
+
+    if (btnConectarDiscord) {
+        btnConectarDiscord.style.display = hasDiscordIdentity ? "none" : "block";
     }
+}
+
+supabaseClient.auth.getSession().then(({ data: { session } }) => {
+    updateDiscordButtonState(session);
 });
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (session) {
-        if (btnConectarDiscord) btnConectarDiscord.style.display = "none";
-    } else {
-        if (btnConectarDiscord) btnConectarDiscord.style.display = "block";
-    }
+    updateDiscordButtonState(session);
 });
 
 
@@ -258,6 +258,47 @@ async function loadProfile() {
     // ========================================
 
     if (!data) {
+        const { data: authData } = await supabaseClient.auth.getUser();
+        const authUser = authData?.user || currentUser;
+        const discordIdentity = authUser?.identities?.find(
+            identity => identity.provider === "discord"
+        );
+
+        if (discordIdentity) {
+            const discordId =
+                discordIdentity.identity_data?.provider_id ||
+                discordIdentity.identity_data?.sub ||
+                discordIdentity.id;
+            const discordName =
+                authUser.user_metadata?.full_name ||
+                authUser.user_metadata?.name ||
+                authUser.user_metadata?.username ||
+                "Jugador";
+
+            const { data: createdProfile, error: createProfileError } =
+                await supabaseClient
+                    .from("profiles")
+                    .upsert({
+                        id: authUser.id,
+                        player_name: discordName,
+                        discord_id: discordId,
+                        discord_username: discordName
+                    }, { onConflict: "id" })
+                    .select()
+                    .single();
+
+            if (createProfileError) {
+                console.error("Error creando perfil de Discord:", createProfileError);
+                alert("Discord se conectó, pero no se pudo crear tu perfil.");
+                return;
+            }
+
+            currentUser = authUser;
+            currentProfile = createdProfile;
+            updateProfileDisplay();
+            return;
+        }
+
         showFirstLoginModal();
         return;
     }
@@ -2966,145 +3007,44 @@ if (participantError) {
 const discordButton = document.getElementById("discordButton");
 
 // ============================================
-// ID DE TU APLICACIÓN DISCORD
+// CONECTAR DISCORD CON SUPABASE AUTH
 // ============================================
 
-const DISCORD_CLIENT_ID = "1538010946130419762";
+async function connectDiscord() {
+    const { data: { session }, error: sessionError } =
+        await supabaseClient.auth.getSession();
 
-// ============================================
-// URL DE RETORNO DE DISCORD
-// ============================================
-
-const DISCORD_REDIRECT_URI = "https://dofuspediaes.github.io/calendario-gremio/";
-
-// ============================================
-// CONECTAR DISCORD
-// ============================================
-
-function connectDiscord() {
-    const discordURL =
-        "https://discord.com/oauth2/authorize" +
-        "?client_id=" +
-        encodeURIComponent(DISCORD_CLIENT_ID) +
-        "&response_type=code" +
-        "&redirect_uri=" +
-        encodeURIComponent(DISCORD_REDIRECT_URI) +
-        "&scope=identify";
-
-    window.location.href = discordURL;
-}
-
-// ============================================
-// PROCESAR REGRESO DE DISCORD
-// ============================================
-
-async function processDiscordCallback() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const code = urlParams.get("code");
-
-    if (!code) {
+    if (sessionError || !session?.user) {
+        console.error("No hay sesión disponible para conectar Discord:", sessionError);
+        alert("No se pudo identificar tu sesión. Recarga el calendario e inténtalo de nuevo.");
         return;
     }
 
-    console.log("Código de Discord recibido.");
+    const hasDiscordIdentity = session.user.identities?.some(
+        identity => identity.provider === "discord"
+    );
 
-    try {
-        const { data, error } = await supabaseClient.functions.invoke(
-            "discord-oauth",
-            {
-                body: { code }
-            }
-        );
+    if (hasDiscordIdentity) {
+        console.log("Discord ya está conectado en esta sesión.");
+        return;
+    }
 
-        if (error) {
-            console.error("Error OAuth Discord:", error);
-            alert("No se pudo conectar Discord.");
-            return;
-        }
+    const options = {
+        redirectTo: window.location.origin + window.location.pathname,
+        scopes: "identify"
+    };
 
-        if (!data || !data.success) {
-            console.error(data);
-            alert("Discord no pudo ser conectado.");
-            return;
-        }
+    // En un perfil ya existente, vinculamos Discord sin cambiar su UUID.
+    // En un dispositivo nuevo, iniciamos sesión con la identidad ya vinculada.
+    const authRequest = currentProfile
+        ? supabaseClient.auth.linkIdentity({ provider: "discord", options })
+        : supabaseClient.auth.signInWithOAuth({ provider: "discord", options });
 
-        console.log("Discord conectado:", data.discord);
+    const { error } = await authRequest;
 
-        // ====================================
-        // CREAR / ACTUALIZAR PERFIL CON UPSERT
-        // ====================================
-
-        const discordPlayerName =
-            data.discord.global_name ||
-            data.discord.username ||
-            "Jugador";
-
-        const {
-            data: profileData,
-            error: profileError
-        } = await supabaseClient
-            .from("profiles")
-            .upsert(
-                {
-                    id: currentUser.id,
-                    player_name: discordPlayerName,
-                    discord_id: data.discord.id,
-                    discord_username: discordPlayerName
-                },
-                {
-                    onConflict: "id"
-                }
-            )
-            .select()
-            .single();
-
-        if (profileError) {
-            console.error("❌ Error creando/actualizando perfil:", profileError);
-            alert("Discord se conectó, pero no se pudo crear tu perfil.");
-            return;
-        }
-
-        currentProfile = profileData;
-        updateProfileDisplay();
-
-        // ====================================
-        // CERRAR MODAL DE PRIMER ACCESO (si existe)
-        // ====================================
-
-        const firstLoginModal = document.querySelector(
-            "div[style*='position:fixed'][style*='z-index:99999']"
-        );
-
-        if (firstLoginModal) {
-            firstLoginModal.remove();
-        }
-
-        // ====================================
-        // LIMPIAR MARCA DE PRIMER ACCESO
-        // ====================================
-
-        sessionStorage.removeItem("discord_first_login");
-
-        // ====================================
-        // ACTUALIZAR BOTÓN
-        // ====================================
-
-        if (discordButton) {
-            discordButton.textContent = `🎮 ${data.discord.global_name || data.discord.username}`;
-            discordButton.classList.add("discord-connected");
-        }
-
-        // ====================================
-        // LIMPIAR URL
-        // ====================================
-
-        window.history.replaceState({}, document.title, window.location.pathname);
-
-        alert("✅ Discord conectado correctamente.");
-
-    } catch (error) {
-        console.error("Error conectando Discord:", error);
-        alert("Ocurrió un error al conectar Discord.");
+    if (error) {
+        console.error("Error autenticando con Discord:", error);
+        alert("No se pudo conectar Discord. Comprueba que el proveedor esté configurado en Supabase.");
     }
 }
 
@@ -3183,16 +3123,13 @@ async function initApp() {
 
     console.log("✅ Usuario listo:", currentUser.id);
 
-    // 2. Comprobar si estamos regresando de Discord
-    await processDiscordCallback();
-
-    // 3. Cargar perfil
+    // 2. Cargar perfil después de restaurar la sesión de Supabase Auth
     await loadProfile();
-    
-    // 4. REGISTRAR SERVICE WORKER
+
+    // 3. REGISTRAR SERVICE WORKER
     await registerServiceWorker();
-    
-        // 4. Cargar eventos
+
+    // 4. Cargar eventos
 console.log("🔵 ANTES DE loadEvents()");
     await loadEvents();
 console.log("🟢 DESPUÉS DE loadEvents()");
