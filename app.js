@@ -1862,48 +1862,47 @@ function renderCalendar() {
         // MOSTRAR EVENTOS
         // ====================================
 
-        dayEvents.forEach(
-            event => {
+        let expanded = false;
 
-                const eventElement =
-                    document.createElement(
-                        "div"
-                    );
+        function renderDayEvents() {
+            dayElement.querySelectorAll(".calendar-event, .calendar-more-toggle").forEach(
+                element => element.remove()
+            );
 
+            const visibleEvents = expanded ? dayEvents : dayEvents.slice(0, 3);
 
-                eventElement.className =
-                    `calendar-event ${event.type}`;
-
-
+            visibleEvents.forEach(event => {
+                const eventElement = document.createElement("div");
+                eventElement.className = `calendar-event ${event.type}`;
                 eventElement.innerHTML = `
-
-                    <span class="event-time">
-
-                        ${formatTime(
-                            event.event_time,
-                            event.event_date,
-                            event.timezone
-                        )}
-
-                    </span>
-
-                    ${getEventIcon(
-                        event.type
-                    )}
-
-                    ${escapeHTML(
-                        event.name
-                    )}
-
+                    <span class="event-time">${formatTime(
+                        event.event_time,
+                        event.event_date,
+                        event.timezone
+                    )}</span>
+                    ${getEventIcon(event.type)}
+                    ${escapeHTML(event.name)}
                 `;
+                dayElement.appendChild(eventElement);
+            });
 
-
-                dayElement.appendChild(
-                    eventElement
-                );
-
+            if (dayEvents.length > 3) {
+                const toggle = document.createElement("button");
+                toggle.className = "calendar-more-toggle";
+                toggle.type = "button";
+                toggle.textContent = expanded ? "−" : "+";
+                toggle.setAttribute("aria-label", expanded ? "Mostrar menos actividades" : "Mostrar todas las actividades");
+                toggle.title = toggle.getAttribute("aria-label");
+                toggle.addEventListener("click", event => {
+                    event.stopPropagation();
+                    expanded = !expanded;
+                    renderDayEvents();
+                });
+                dayElement.appendChild(toggle);
             }
-        );
+        }
+
+        renderDayEvents();
 
 
         calendar.appendChild(
