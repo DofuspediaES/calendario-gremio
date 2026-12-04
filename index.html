@@ -11,7 +11,15 @@
         .header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.header-notification-button{border:1px solid var(--border-light);border-radius:var(--radius-small);background:#292929;color:var(--text);padding:10px 14px;font-size:13px;font-weight:bold;cursor:pointer}.header-notification-button:hover{background:var(--orange);color:#171717;border-color:var(--orange)}.notification-info-button{width:38px;height:38px;border:1px solid var(--border-light);border-radius:50%;background:#292929;color:var(--text);font-weight:bold;cursor:pointer}.notification-info-button:hover{background:var(--orange);color:#171717;border-color:var(--orange)}.notifications-modal-content{max-width:520px}.notifications-modal-content h2{margin-top:0}.notifications-list{margin:18px 0;padding-left:22px;line-height:1.8;color:var(--text-secondary)}.notifications-note{margin-top:18px;padding:12px;border-radius:var(--radius-small);background:#191919;border:1px solid var(--border);color:var(--text-secondary);font-size:12px;line-height:1.5}.notifications-modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}@media(max-width:650px){.header{padding:14px}.header-title-container{gap:10px}.guild-shield{width:58px;height:58px}.header h1{font-size:18px}.header p{font-size:11px}.header-actions{gap:5px}.header-notification-button{padding:8px 9px;font-size:11px}.today-button{padding:8px 9px;font-size:11px}.notification-info-button{width:34px;height:34px}}
         .attendance-button{margin-top:10px;background:#2f8f46;color:#fff;border:none;padding:7px 12px;border-radius:5px;cursor:pointer;font-weight:bold}.attendance-button:hover{filter:brightness(1.12)}
         .attendance-modal{position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:100000;padding:16px;box-sizing:border-box}.attendance-panel{background:#242424;color:#fff;width:100%;max-width:440px;border:1px solid #555;border-radius:12px;padding:22px;box-sizing:border-box;box-shadow:0 15px 50px rgba(0,0,0,.55)}.attendance-panel h2{margin:0 0 8px}.attendance-subtitle{color:#aaa;font-size:13px;margin-bottom:18px}.attendance-row{display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid #3b3b3b}.attendance-row input{width:18px;height:18px}.attendance-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}.attendance-actions button{padding:9px 13px;border-radius:6px;border:0;cursor:pointer;font-weight:bold}.attendance-cancel{background:#444;color:#fff}.attendance-save{background:#2f8f46;color:#fff}
-    </style>
+    
+        /* Ajustes funcionales y uniformidad de acciones */
+        .event-actions{align-items:stretch}
+        .event-actions .creator-actions{display:contents!important}
+        .event-actions button{box-sizing:border-box;display:inline-flex;flex:1 1 120px;min-width:120px;min-height:40px;height:40px;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.2;margin:0}
+        .participants-box>strong{display:none}
+        .capacity{white-space:nowrap}
+        @media(max-width:650px){.event-actions{flex-direction:column;align-items:stretch}.event-actions button{flex:1 1 100%;width:100%;min-width:0;height:40px;min-height:40px}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -92,4 +100,36 @@
 </script>
 <script src="attendance.js"></script>
 <script src="stats.js"></script>
+
+<script>
+(function(){
+    const today=document.getElementById("todayButton");
+    const previous=document.getElementById("previousMonth");
+    const next=document.getElementById("nextMonth");
+    if(today) today.addEventListener("click",function(){
+        currentDate=new Date();
+        renderCalendar();
+    });
+    if(previous) previous.addEventListener("click",function(){
+        currentDate.setMonth(currentDate.getMonth()-1);
+        renderCalendar();
+    });
+    if(next) next.addEventListener("click",function(){
+        currentDate.setMonth(currentDate.getMonth()+1);
+        renderCalendar();
+    });
+
+    const list=document.getElementById("eventsList");
+    function updateCapacityLabels(){
+        list?.querySelectorAll(".capacity").forEach(function(el){
+            const value=el.textContent.trim();
+            if(!value.startsWith("👥 Cupos")) el.textContent=value.replace(/^👥\\s*/,"👥 Cupos ");
+        });
+    }
+    updateCapacityLabels();
+    if(list){
+        new MutationObserver(updateCapacityLabels).observe(list,{childList:true,subtree:true});
+    }
+})();
+</script>
 </body></html>
