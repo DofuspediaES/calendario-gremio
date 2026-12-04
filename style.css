@@ -57,7 +57,7 @@ button:not(:disabled):active { transform:scale(.97); }
 .calendar-event.commission,.calendar-event.type-commission { border-left-color:#e67e22; }
 .calendar-event.raid,.calendar-event.type-raid { border-left-color:#e74c3c; }
 .calendar-event.farm,.calendar-event.type-farm { border-left-color:#f1c40f; }
-.calendar-event.wanted,.calendar-event.type-wanted { border-left-color:#d35400; }
+.calendar-event.wanted,.calendar-event.type-wanted { border-left-color:#3498db; }
 .calendar-event.other,.calendar-event.type-other { border-left-color:#7f8c8d; }
 .event-time { color:#999; margin-right:4px; }
 .timezone { margin-top:10px; padding:9px; text-align:center; color:var(--text-muted); font-size:12px; }
@@ -82,14 +82,14 @@ button:not(:disabled):active { transform:scale(.97); }
 .event-card.type-commission,.event-card.commission { border-left-color:#e67e22!important; }
 .event-card.type-raid,.event-card.raid { border-left-color:#e74c3c!important; }
 .event-card.type-farm,.event-card.farm { border-left-color:#f1c40f!important; }
-.event-card.type-wanted,.event-card.wanted { border-left-color:#d35400!important; }
+.event-card.type-wanted,.event-card.wanted { border-left-color:#3498db!important; }
 .event-card.type-other,.event-card.other { border-left-color:#7f8c8d!important; }
 .event-card-header { display:flex; justify-content:space-between; gap:15px; }
 .event-card h3 { margin:0 0 6px; font-size:17px; color:#f1f1f1; }
 .event-info { color:#999; font-size:13px; margin-top:6px; }
 .capacity { white-space:nowrap; color:#aaa; font-size:13px; }
 .event-type-badge { display:inline-block; padding:4px 9px; border-radius:5px; font-size:10px; font-weight:bold; text-transform:uppercase; background:#333; color:#fff; margin-bottom:7px; letter-spacing:.4px; }
-.event-type-badge.dungeon { background:#9b59b6; }.event-type-badge.quest { background:#2ecc71;color:#111; }.event-type-badge.infinite_dreams { background:#00d2d3;color:#111; }.event-type-badge.commission { background:#e67e22; }.event-type-badge.raid { background:#e74c3c; }.event-type-badge.farm { background:#f1c40f;color:#111; }.event-type-badge.wanted { background:#d35400; }.event-type-badge.other { background:#7f8c8d; }
+.event-type-badge.dungeon { background:#9b59b6; }.event-type-badge.quest { background:#2ecc71;color:#111; }.event-type-badge.infinite_dreams { background:#00d2d3;color:#111; }.event-type-badge.commission { background:#e67e22; }.event-type-badge.raid { background:#e74c3c; }.event-type-badge.farm { background:#f1c40f;color:#111; }.event-type-badge.wanted { background:#3498db; }.event-type-badge.other { background:#7f8c8d; }
 .participants-box { margin-top:15px; padding-top:12px; border-top:1px solid #363636; }.participants-list { margin-top:8px; }.participant { display:inline-block; background:#303030; border:1px solid #3d3d3d; border-radius:5px; padding:6px 9px; margin:3px; font-size:12px; color:#ddd; }.no-participants { margin-top:8px; color:#666; font-size:12px; }
 .event-actions { margin-top:15px; display:flex; gap:8px; }.join-button,.leave-button,.full-button { border:0; border-radius:var(--radius-small); padding:9px 14px; cursor:pointer; font-weight:bold; font-size:12px; }.join-button { background:#286b3c;color:white; }.join-button:hover { background:#347f4a; }.leave-button { background:#6b3030;color:white; }.leave-button:hover { background:#813939; }.full-button { background:#353535;color:#777;cursor:not-allowed; }
 .player-profile { display:flex; align-items:center; justify-content:space-between; gap:15px; margin:15px 0; padding:12px 15px; background:linear-gradient(135deg,#242424,#202020); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 4px 15px rgba(0,0,0,.15); }.player-info { display:flex;align-items:center; }#playerNameDisplay { font-weight:bold;color:#eee;font-size:14px; }.player-actions { display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end; }#changeNameButton,.profile-button,.discord-button,.notification-button { border:1px solid #3d3d3d;border-radius:5px;padding:7px 10px;background:#303030;color:#ddd;cursor:pointer;font-size:12px; }#changeNameButton:hover,.profile-button:hover,.discord-button:hover,.notification-button:hover { background:#3a3a3a;border-color:#555; }
