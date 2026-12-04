@@ -3038,11 +3038,51 @@ async function connectDiscord() {
         scopes: "identify email"
     };
 
-    // En un perfil ya existente, vinculamos Discord sin cambiar su UUID.
-    // En un dispositivo nuevo, iniciamos sesión con la identidad ya vinculada.
-    const authRequest = currentProfile
-        ? supabaseClient.auth.linkIdentity({ provider: "discord", options })
-        : supabaseClient.auth.signInWithOAuth({ provider: "discord", options });
+    let authRequest;
+
+    if (currentProfile?.discord_id) {
+        const { data: identityCheck, error: identityCheckError } =
+            await supabaseClient.functions.invoke("discord-oauth", {
+                body: {
+                    action: "check_native_identity",
+                    discord_id: currentProfile.discord_id
+                }
+            });
+
+        if (identityCheckError || !identityCheck?.success) {
+            console.error("No se pudo verificar el perfil principal:", identityCheckError);
+            alert("No se pudo verificar tu cuenta de Discord. Inténtalo de nuevo.");
+            return;
+        }
+
+        if (
+            identityCheck.account_user_id &&
+            identityCheck.account_user_id !== session.user.id
+        ) {
+            if (!identityCheck.native_linked) {
+                alert("Primero conecta Discord desde el dispositivo que conserva tu perfil principal. Después podrás entrar desde este dispositivo.");
+                return;
+            }
+
+            // El Discord ya está vinculado al usuario principal:
+            // iniciamos sesión con esa identidad, sin enlazarla al perfil duplicado.
+            authRequest = supabaseClient.auth.signInWithOAuth({
+                provider: "discord",
+                options
+            });
+        } else {
+            // Este dispositivo conserva el UUID principal.
+            authRequest = supabaseClient.auth.linkIdentity({
+                provider: "discord",
+                options
+            });
+        }
+    } else {
+        // Perfil nuevo o sin Discord anterior.
+        authRequest = currentProfile
+            ? supabaseClient.auth.linkIdentity({ provider: "discord", options })
+            : supabaseClient.auth.signInWithOAuth({ provider: "discord", options });
+    }
 
     const { error } = await authRequest;
 
