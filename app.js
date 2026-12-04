@@ -3035,7 +3035,7 @@ async function connectDiscord() {
 
     const options = {
         redirectTo: window.location.origin + window.location.pathname,
-        scopes: "identify"
+        scopes: "identify email"
     };
 
     // En un perfil ya existente, vinculamos Discord sin cambiar su UUID.
