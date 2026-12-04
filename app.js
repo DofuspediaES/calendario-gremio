@@ -3006,6 +3006,10 @@ if (participantError) {
 
 const discordButton = document.getElementById("discordButton");
 
+if (discordButton) {
+    discordButton.addEventListener("click", connectDiscord);
+}
+
 // ============================================
 // CONECTAR DISCORD CON SUPABASE AUTH
 // ============================================
