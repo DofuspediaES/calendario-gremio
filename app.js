@@ -1874,14 +1874,19 @@ function renderCalendar() {
             visibleEvents.forEach(event => {
                 const eventElement = document.createElement("div");
                 eventElement.className = `calendar-event ${event.type}`;
+                eventElement.title = `${formatTime(
+                    event.event_time,
+                    event.event_date,
+                    event.timezone
+                )} · ${event.name}`;
                 eventElement.innerHTML = `
                     <span class="event-time">${formatTime(
                         event.event_time,
                         event.event_date,
                         event.timezone
                     )}</span>
-                    ${getEventIcon(event.type)}
-                    ${escapeHTML(event.name)}
+                    <span class="calendar-event-icon">${getEventIcon(event.type)}</span>
+                    <span class="calendar-event-name">${escapeHTML(event.name)}</span>
                 `;
                 dayElement.appendChild(eventElement);
             });
