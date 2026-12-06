@@ -718,8 +718,10 @@ async function enableNotifications() {
     }
 
     if (Notification.permission === "granted") {
-        alert("✅ Las notificaciones ya están activadas en este navegador.");
-        await subscribeToPush();
+        const saved = await subscribeToPush(true);
+        alert(saved
+            ? "✅ Las notificaciones ya están activadas y este dispositivo está vinculado a tu cuenta."
+            : "⚠️ El permiso está activo, pero no se pudo registrar este dispositivo. Revisa la consola e inténtalo de nuevo.");
         return;
     }
 
@@ -733,8 +735,10 @@ async function enableNotifications() {
 
     if (permission === "granted") {
         updateNotificationButton();
-        await subscribeToPush();
-        alert("🔔 ¡Perfecto! Las notificaciones se han activado con éxito.");
+        const saved = await subscribeToPush(true);
+        alert(saved
+            ? "🔔 ¡Perfecto! Las notificaciones se han activado con éxito."
+            : "⚠️ El permiso está concedido, pero no se pudo registrar este dispositivo.");
     } else {
         updateNotificationButton();
         alert("⚠️ No se pudieron activar las notificaciones porque se rechazó el permiso.");
