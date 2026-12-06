@@ -3073,7 +3073,7 @@ async function registerServiceWorker() {
     try {
 
         const registration =
-            await navigator.serviceWorker.register("./sw.js?v=20261206-2");
+            await navigator.serviceWorker.register("./sw.js?v=20261206-3");
 
         console.log(
             "✅ Service Worker registrado:",
