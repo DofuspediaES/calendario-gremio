@@ -591,7 +591,7 @@ function updateNotificationButton() {
 // GUARDAR SUSCRIPCIÓN EN SUPABASE
 // ============================================
 
-async function subscribeToPush() {
+async function subscribeToPush(silent = false) {
 
     console.log("🔔 INICIANDO SUSCRIPCIÓN PUSH");
 
@@ -665,9 +665,7 @@ async function subscribeToPush() {
                 jsonSub
             );
 
-            alert(
-                "❌ El navegador creó una suscripción incompleta."
-            );
+            if (!silent) alert("❌ El navegador creó una suscripción incompleta.");
 
             return false;
         }
@@ -677,63 +675,27 @@ async function subscribeToPush() {
             jsonSub.endpoint
         );
 
-        const {
-            data,
-            error
-        } = await supabaseClient
+        const { data, error } = await supabaseClient.functions.invoke("send-push", {
+            body: {
+                type: "register_subscription",
+                subscription: {
+                    endpoint: jsonSub.endpoint,
+                    keys: {
+                        p256dh: jsonSub.keys.p256dh,
+                        auth: jsonSub.keys.auth
+                    }
+                }
+            }
+        });
 
-            .from("push_subscriptions")
-
-            .upsert({
-
-                user_id:
-                    currentUser.id,
-
-                endpoint:
-                    jsonSub.endpoint,
-
-                p256dh:
-                    jsonSub.keys.p256dh,
-
-                auth:
-                    jsonSub.keys.auth,
-
-                updated_at:
-                    new Date().toISOString()
-
-            }, {
-
-                onConflict:
-                    "user_id,endpoint"
-
-            })
-
-            .select();
-
-        if (error) {
-
-            console.error(
-                "❌ ERROR SUPABASE:",
-                error
-            );
-
-            alert(
-                "❌ No se pudo guardar la suscripción:\n\n" +
-                error.message
-            );
-
+        if (error || !data?.success) {
+            console.error("❌ ERROR SUPABASE:", error || data);
+            if (!silent) alert("❌ No se pudo guardar la suscripción:\n\n" + (error?.message || data?.error || "Error desconocido"));
             return false;
         }
 
-        console.log(
-            "🟢 SUSCRIPCIÓN GUARDADA:",
-            data
-        );
-
-        alert(
-            "✅ Notificaciones configuradas correctamente."
-        );
-
+        console.log("🟢 SUSCRIPCIÓN GUARDADA:", data);
+        if (!silent) alert("✅ Notificaciones configuradas correctamente.");
         return true;
 
     } catch (err) {
@@ -743,10 +705,7 @@ async function subscribeToPush() {
             err
         );
 
-        alert(
-            "❌ Error configurando notificaciones:\n\n" +
-            (err.message || err)
-        );
+        if (!silent) alert("❌ Error configurando notificaciones:\n\n" + (err.message || err));
 
         return false;
     }
@@ -2407,105 +2366,79 @@ function renderEvents() {
 // APUNTARSE A UN EVENTO
 // ============================================
 
+async function syncParticipantWithServer(eventId, type) {
+    const { data, error } = await supabaseClient.functions.invoke("discord-event", {
+        body: {
+            action: "web_sync_participant",
+            event_id: eventId,
+            type
+        }
+    });
+    if (error) throw error;
+    if (!data?.success) throw new Error(data?.error || "No se pudo actualizar la inscripción.");
+    if (data.discord_sync_error) console.warn("⚠️ La inscripción se guardó, pero Discord no pudo actualizarse:", data.discord_sync_error);
+    return data;
+}
+
+async function notifyParticipantChange(eventId, type, participantName) {
+    const { data, error } = await supabaseClient.functions.invoke("send-push", {
+        body: {
+            type,
+            event_id: eventId,
+            participant_user_id: currentUser.id,
+            participant_name: participantName
+        }
+    });
+    if (error || data?.error) console.warn("⚠️ No se pudo enviar la notificación Push:", error || data);
+}
+
 async function joinEvent(eventId) {
     if (!currentUser) {
         alert("No estás conectado.");
         return;
     }
-
-    const event = events.find(e => e.id === eventId);
-    if (!event) return;
-
-    if (getEventParticipants(eventId).length >= event.capacity) {
-        alert("Este evento está completo.");
-        return;
+    window.__participantActionPending ||= new Set();
+    if (window.__participantActionPending.has(eventId)) return;
+    window.__participantActionPending.add(eventId);
+    try {
+        const playerName = currentProfile?.player_name ||
+            currentUser.user_metadata?.full_name ||
+            currentUser.user_metadata?.username || "Jugador";
+        await syncParticipantWithServer(eventId, "join");
+        await notifyParticipantChange(eventId, "participant_joined", playerName);
+        await loadEvents();
+    } catch (error) {
+        console.error("❌ Error al apuntarse:", error);
+        alert(error.message || "No se pudo registrar tu participación.");
+        await loadEvents();
+    } finally {
+        window.__participantActionPending.delete(eventId);
     }
-
-    if (isJoined(eventId)) {
-        alert("Ya estás apuntado.");
-        return;
-    }
-
-    // Obtener nombre tanto si ingresó manualmente como si está conectado por Discord
-    const playerName = currentProfile?.player_name ||
-        currentUser.user_metadata?.full_name ||
-        currentUser.user_metadata?.username ||
-        "Jugador";
-
-    // 1. Guardar en Supabase directamente desde la Web
-    const { error: dbError } = await supabaseClient
-        .from("event_participants")
-        .upsert({
-            event_id: eventId,
-            user_id: currentUser.id,
-            player_name: playerName,
-            discord_id: currentProfile?.discord_id || null
-        }, {
-            onConflict: "event_id,user_id"
-        });
-
-    if (dbError) {
-        console.error("❌ Error guardando en BD:", dbError);
-        alert("No se pudo registrar tu participación.");
-        return;
-    }
-
-    // ============================================
-// NOTIFICAR QUE ALGUIEN SE APUNTÓ
-// ============================================
-
-try {
-
-    const {
-        data: pushData,
-        error: pushError
-    } = await supabaseClient.functions.invoke(
-        "send-push",
-        {
-            body: {
-                type: "participant_joined",
-                event_id: eventId,
-                participant_user_id: currentUser.id
-            }
-        }
-    );
-
-
-    if (pushError) {
-
-        console.error(
-            "⚠️ Error enviando notificación de inscripción:",
-            pushError
-        );
-
-    } else {
-
-        console.log(
-            "🔔 Notificación de inscripción enviada:",
-            pushData
-        );
-
-    }
-
-} catch (pushError) {
-
-    console.error(
-        "⚠️ Error llamando a send-push:",
-        pushError
-    );
-
 }
 
-    // 2. Notificar a la Edge Function para actualizar el mensaje en Discord
+async function leaveEvent(eventId) {
+    if (!currentUser) return;
+    window.__participantActionPending ||= new Set();
+    if (window.__participantActionPending.has(eventId)) return;
+    window.__participantActionPending.add(eventId);
     try {
-        await supabaseClient.functions.invoke("discord-event", {
-            body: { action: "update_message", event_id: eventId }
-        });
-    } catch (syncErr) {
-        console.warn("⚠️ No se pudo sincronizar con Discord:", syncErr);
+        const { data: participation } = await supabaseClient
+            .from("event_participants")
+            .select("player_name")
+            .eq("event_id", eventId)
+            .eq("user_id", currentUser.id)
+            .maybeSingle();
+        const participantName = participation?.player_name || currentProfile?.player_name || "Un jugador";
+        await syncParticipantWithServer(eventId, "leave");
+        await notifyParticipantChange(eventId, "participant_left", participantName);
+        await loadEvents();
+    } catch (error) {
+        console.error("❌ Error al retirarse:", error);
+        alert(error.message || "No se pudo cancelar la inscripción.");
+        await loadEvents();
+    } finally {
+        window.__participantActionPending.delete(eventId);
     }
-
-    await loadEvents();
 }
 
 // ============================================
@@ -3203,6 +3136,11 @@ async function initApp() {
 
     // 3. REGISTRAR SERVICE WORKER
     await registerServiceWorker();
+
+    // Reasociar en silencio la suscripción Push de ESTE dispositivo a la cuenta activa.
+    if ("Notification" in window && Notification.permission === "granted") {
+        await subscribeToPush(true);
+    }
 
     // 4. Cargar eventos
 console.log("🔵 ANTES DE loadEvents()");
