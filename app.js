@@ -2299,7 +2299,7 @@ function renderEvents() {
 
 
                 <div class="capacity">
-                    👥 ${count}/${event.capacity}
+                    👥 Cupos: ${count}
                 </div>
 
             </div>
