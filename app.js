@@ -2299,7 +2299,7 @@ function renderEvents() {
 
 
                 <div class="capacity">
-                    👥 Cupos: ${event.capacity}
+                    👥 Cupos disponibles: ${Math.max(0, Number(event.capacity || 0) - count)}
                 </div>
 
             </div>
@@ -2333,7 +2333,7 @@ function renderEvents() {
             <div class="participants-box">
 
                 <strong>
-                    👥 Cupos: ${count}
+                    📝 Inscritos: ${count}
                 </strong>
 
 
