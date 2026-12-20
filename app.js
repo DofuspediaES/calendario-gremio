@@ -2030,6 +2030,14 @@ function renderEvents() {
         const count =
             eventParticipants.length;
 
+        const occupied =
+            eventParticipants.filter(
+                participant => participant.user_id !== event.user_id
+            ).length;
+
+        const available =
+            Math.max(0, Number(event.capacity || 0) - occupied);
+
 
         const joined =
             isJoined(event.id);
@@ -2108,7 +2116,7 @@ function renderEvents() {
         }
 
         else if (
-            count >= event.capacity
+            occupied >= Number(event.capacity || 0)
         ) {
 
             buttonHTML =
@@ -2299,7 +2307,7 @@ function renderEvents() {
 
 
                 <div class="capacity">
-                    👥 Cupos disponibles: ${Number(event.capacity || 0)}
+                    👥 Cupos disponibles: ${available}
                 </div>
 
             </div>
