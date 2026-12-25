@@ -56,38 +56,7 @@
 <script src="compartir-eventos.js?v=20261224-3"></script>
 <script>(function(){const m=document.getElementById("notificationsInfoModal"),i=document.getElementById("notificationInfoButton"),c=document.getElementById("closeNotificationsInfo"),c2=document.getElementById("closeNotificationsInfoButton"),a=document.getElementById("notificationsInfoActivate"),n=document.getElementById("notificationButton");const close=()=>m?.classList.add("hidden");i?.addEventListener("click",()=>m?.classList.remove("hidden"));c?.addEventListener("click",close);c2?.addEventListener("click",close);m?.addEventListener("click",e=>{if(e.target===m)close()});a?.addEventListener("click",()=>{close();n?.click()})})();</script>
 
-<script>
-(function(){
-    const S="https://nmmetzityubqbrbpibee.supabase.co",K="sb_publishable_o8bXQ5puE8EUgEn_c_qM6A_7OOxZIsX",db=window.supabase.createClient(S,K);
-    function addButtons(){
-        if(!window.eventsList||typeof currentUser==="undefined"||!currentUser)return;
-        document.querySelectorAll("#eventsList .event-card").forEach(card=>{
-            if(card.querySelector(".attendance-button"))return;
-            const edit=card.querySelector(".edit-button");
-            const match=edit?.getAttribute("onclick")?.match(/openEditModal\((\d+)\)/);
-            if(!match)return;
-            const eventId=Number(match[1]);
-            const event=events.find(e=>e.id===eventId);
-            if(!event)return;
-            if(!(typeof isPastEvent==="function"&&isPastEvent(event.event_date,event.event_time,event.timezone)))return;
-            if(event.user_id!==currentUser.id)return;
-            const actions=card.querySelector(".event-actions");if(!actions)return;
-            const b=document.createElement("button");b.className="attendance-button";b.textContent="✅ Confirmar asistencia";b.onclick=()=>openAttendance(event);actions.appendChild(b);
-        });
-    }
-    async function openAttendance(event){
-        const {data:rows,error}=await db.from("event_participants").select("user_id,player_name,attended").eq("event_id",event.id).order("player_name");
-        if(error){console.error(error);alert("No se pudieron cargar los participantes.");return}
-        const modal=document.createElement("div");modal.className="attendance-modal";
-        const rowsHtml=(rows||[]).map(r=>`<label class="attendance-row"><input type="checkbox" data-user="${r.user_id}" ${r.attended===true?"checked":""}><span>${escapeHTML(r.player_name||"Jugador")}</span></label>`).join("");
-        modal.innerHTML=`<div class="attendance-panel"><h2>✅ Confirmar asistencia</h2><div class="attendance-subtitle">${escapeHTML(event.name)}<br>Marca quién realmente asistió.</div><div>${rowsHtml||"<div style='color:#999;padding:10px 0'>No hay participantes.</div>"}</div><div class="attendance-actions"><button class="attendance-cancel">Cancelar</button><button class="attendance-save">Guardar asistencia</button></div></div>`;
-        document.body.appendChild(modal);
-        modal.querySelector(".attendance-cancel").onclick=()=>modal.remove();modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});
-        modal.querySelector(".attendance-save").onclick=async()=>{const checks=[...modal.querySelectorAll("input[data-user]")],save=modal.querySelector(".attendance-save");save.disabled=true;save.textContent="Guardando...";for(const input of checks){const {error}=await db.from("event_participants").update({attended:input.checked}).eq("event_id",event.id).eq("user_id",input.dataset.user);if(error){console.error(error);alert("Hubo un error guardando una asistencia.");save.disabled=false;save.textContent="Guardar asistencia";return}}modal.remove();alert("✅ Asistencia guardada.")};
-    }
-    const observer=new MutationObserver(addButtons),list=document.getElementById("eventsList");if(list)observer.observe(list,{childList:true,subtree:true});window.addEventListener("load",()=>setTimeout(addButtons,500));setTimeout(addButtons,1000);
-})();
-</script>
+
 <script src="attendance.js?v=20261206-4"></script>
 <script src="stats.js"></script>
 
