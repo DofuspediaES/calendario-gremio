@@ -864,8 +864,10 @@ async function retryPendingDiscordPublications() {
     );
     for (const event of pending) {
         const key = "discord-publication-retry-" + event.id;
-        if (discordPublicationRetries.has(String(event.id)) || sessionStorage.getItem(key) === "done") continue;
+        const lastAttempt = Number(sessionStorage.getItem(key) || 0);
+        if (discordPublicationRetries.has(String(event.id)) || sessionStorage.getItem(key) === "done" || (lastAttempt && Date.now() - lastAttempt < 10 * 60 * 1000)) continue;
         discordPublicationRetries.add(String(event.id));
+        sessionStorage.setItem(key, String(Date.now()));
         try {
             const { data, error } = await supabaseClient.functions.invoke("discord-event", {
                 body: { ...event, player_name: currentProfile?.player_name || event.creator_name || null }
