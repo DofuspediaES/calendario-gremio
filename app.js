@@ -2976,31 +2976,34 @@ async function initApp() {
 
     console.log("✅ Usuario listo:", currentUser.id);
 
-    // 2. Cargar perfil después de restaurar la sesión de Supabase Auth
-    await loadProfile();
+    // Cargar perfil, calendario y Service Worker en paralelo.
+    // Ninguna tarea secundaria debe retrasar la aparición de las actividades.
+    const profileTask = loadProfile().catch(error => {
+        console.error("Error cargando el perfil:", error);
+    });
 
-    // 3. REGISTRAR SERVICE WORKER
-    await registerServiceWorker();
+    const eventsTask = loadEvents().catch(error => {
+        console.error("Error cargando el calendario:", error);
+    });
 
-    // Reasociar en silencio la suscripción Push de ESTE dispositivo a la cuenta activa.
-    if ("Notification" in window && Notification.permission === "granted") {
-        await subscribeToPush(true);
-    }
+    const serviceWorkerTask = registerServiceWorker()
+        .then(() => {
+            if ("Notification" in window && Notification.permission === "granted") {
+                return subscribeToPush(true);
+            }
+        })
+        .catch(error => {
+            console.error("Error preparando notificaciones:", error);
+        });
 
-    // 4. Cargar eventos
-console.log("🔵 ANTES DE loadEvents()");
-    await loadEvents();
-console.log("🟢 DESPUÉS DE loadEvents()");
-    // 5. Mostrar zona horaria
+    // Estos elementos no necesitan esperar a las consultas de Supabase.
     showTimezone();
-
-    // 6. Actualizar botón de notificaciones
     updateNotificationButton();
-
-    // 7. Escuchar cambios de Discord/base de datos en vivo
     subscribeToRealtime();
 
-    console.log("✅ Calendario iniciado correctamente.");
+    await eventsTask;
+
+    console.log("✅ Calendario iniciado. Perfil y notificaciones continúan en segundo plano.");
 }
 
 
