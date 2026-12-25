@@ -1983,6 +1983,7 @@ function renderEvents() {
 
         if (isCreator) {
             creatorButtonsHTML = `
+                ${!event.discord_message_id ? `<button class="publish-discord-button" data-publish-event="${event.id}" onclick="publishEventToDiscord(${event.id})" style="background:#5865f2;color:#fff;border:0;padding:6px 12px;border-radius:5px;cursor:pointer">📢 Publicar en Discord</button>` : ""}
                 <div class="creator-actions" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
                     <button class="results-manage-button" onclick="openEventResults(${event.id})" style="background:#806b3f;color:#fff;border:1px solid #a58a51;padding:6px 12px;border-radius:5px;cursor:pointer">📋 Registrar resultados</button>
                     ${!isPast ? `
@@ -2191,6 +2192,23 @@ async function notifyParticipantChange(eventId, type, participantName) {
         }
     });
     if (error || data?.error) console.warn("⚠️ No se pudo enviar la notificación Push:", error || data);
+}
+
+async function publishEventToDiscord(eventId) {
+    const button = document.querySelector(`[data-publish-event="${eventId}"]`);
+    if (button) { button.disabled = true; button.textContent = "Publicando…"; }
+    try {
+        const { data, error } = await supabaseClient.functions.invoke("discord-event", {
+            body: { action: "web_publish_event", event_id: eventId }
+        });
+        if (error || data?.error || !data?.success) throw new Error(data?.error || error?.message || "Discord no confirmó la publicación.");
+        await loadEvents();
+        alert(data.already_published ? "Esta actividad ya estaba publicada en Discord." : "✅ Actividad publicada en Discord.");
+    } catch (error) {
+        console.error("Error publicando actividad en Discord:", error);
+        alert("No se pudo publicar en Discord: " + (error.message || "Error desconocido."));
+        if (button) { button.disabled = false; button.textContent = "📢 Publicar en Discord"; }
+    }
 }
 
 async function openEventResults(eventId) {
