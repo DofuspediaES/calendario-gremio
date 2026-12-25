@@ -2623,10 +2623,31 @@ if (eventForm) {
                     console.error("❌ Error apuntando al creador:", participantError);
                     alert("⚠️ La actividad se creó, pero no se pudo registrar tu inscripción.");
                 } else {
+                    let creatorCharacterLinks = [];
+                    try {
+                        const creatorCharacters = await loadMyCharacters();
+                        if (creatorCharacters.length) {
+                            const { data: linkedCharacters, error: characterLinkError } = await supabaseClient
+                                .from("event_participant_characters")
+                                .insert(creatorCharacters.map(character => ({
+                                    event_id: data.id,
+                                    user_id: currentUser.id,
+                                    character_id: character.id
+                                })))
+                                .select("character_id,characters(id,name,class_key)");
+                            if (characterLinkError) throw characterLinkError;
+                            creatorCharacterLinks = linkedCharacters || [];
+                        }
+                    } catch (characterError) {
+                        console.error("❌ No se pudieron vincular automáticamente los personajes del creador:", characterError);
+                        alert("La actividad se creó, pero no se pudieron añadir tus personajes. Puedes volver a intentarlo desde «Editar personajes».");
+                    }
+
                     const newParticipant = {
                         event_id: data.id,
                         user_id: currentUser.id,
-                        player_name: currentProfile?.player_name || null
+                        player_name: currentProfile?.player_name || null,
+                        event_participant_characters: creatorCharacterLinks
                     };
                     participants = participants.filter(item =>
                         !(String(item.event_id) === String(data.id) && item.user_id === currentUser.id)
@@ -2694,8 +2715,10 @@ if (eventForm) {
                                     discord_thumbnail_url: discordThumbnailUrl
                                 }
                             });
-                        if (discordError) {
-                            console.error("⚠️ Error publicando en Discord:", discordError);
+                        if (discordError || discordData?.error || !discordData?.success) {
+                            const reason = discordData?.error || discordError?.message || "Discord no confirmó la publicación.";
+                            console.error("⚠️ Error publicando en Discord:", discordError || discordData);
+                            alert("La actividad se creó, pero no se publicó en Discord. Motivo: " + reason);
                         } else {
                             console.log("📢 Discord respondió:", discordData);
                         }
