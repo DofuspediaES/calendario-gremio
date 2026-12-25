@@ -1944,7 +1944,7 @@ function renderEvents() {
                 >
                     🔴 Retirarme
                 </button>
-                <button onclick="editEventCharacters(${event.id})" style="margin-top:6px;background:#51452f;color:#eee;border:1px solid #806b3f;border-radius:5px;padding:6px 10px;cursor:pointer">🧙 Mis personajes</button>`;
+                <button onclick="editEventCharacters(${event.id})" style="margin-top:6px;background:#51452f;color:#eee;border:1px solid #806b3f;border-radius:5px;padding:6px 10px;cursor:pointer">🧙 Editar personajes</button>`;
 
         }
 
