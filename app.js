@@ -781,56 +781,63 @@ async function loadEvents() {
         console.warn("No se pudo utilizar la caché local:", error);
     }
 
-    // Descargar eventos y participantes al mismo tiempo.
-    const [eventsResult] = await Promise.all([
-        supabaseClient
-            .from("events")
-            .select("*")
-            .order("event_date", { ascending: true })
-            .order("event_time", { ascending: true }),
-        loadParticipants()
-    ]);
+    // Descargar participantes en segundo plano mientras llegan los eventos.
+    const participantsPromise = loadParticipants();
 
-    const { data, error } = eventsResult;
+    const { data, error } = await supabaseClient
+        .from("events")
+        .select("*")
+        .order("event_date", { ascending: true })
+        .order("event_time", { ascending: true });
 
     if (error) {
         console.error("Error cargando eventos:", error);
+        await participantsPromise;
+        renderEvents();
         console.timeEnd("⏱️ loadEvents");
         return;
     }
 
     events = data || [];
 
-    // Cargar los nombres de los creadores.
+    // El calendario y las tarjetas aparecen sin esperar los nombres ni los participantes.
+    renderCalendar();
+    renderEvents();
+
+    // Cargar los nombres de los creadores en paralelo con los participantes.
     const creatorIds = [...new Set(events.map(event => event.user_id).filter(Boolean))];
 
-    if (creatorIds.length > 0) {
-        const { data: profiles, error: profilesError } = await supabaseClient
+    const profilesPromise = creatorIds.length
+        ? supabaseClient
             .from("profiles")
             .select("id, player_name")
-            .in("id", creatorIds);
+            .in("id", creatorIds)
+        : Promise.resolve({ data: [], error: null });
 
-        if (profilesError) {
-            console.error("Error cargando creadores:", profilesError);
-        } else {
-            const profilesMap = new Map(
-                (profiles || []).map(profile => [profile.id, profile.player_name])
-            );
+    const [profilesResult] = await Promise.all([
+        profilesPromise,
+        participantsPromise
+    ]);
 
-            events.forEach(event => {
-                event.creator_name = profilesMap.get(event.user_id) || "Usuario";
-            });
-        }
+    if (profilesResult.error) {
+        console.error("Error cargando creadores:", profilesResult.error);
+    } else {
+        const profilesMap = new Map(
+            (profilesResult.data || []).map(profile => [profile.id, profile.player_name])
+        );
+
+        events.forEach(event => {
+            event.creator_name = profilesMap.get(event.user_id) || "Usuario";
+        });
     }
 
-    // Guardar y mostrar la versión actualizada.
     try {
         localStorage.setItem("events", JSON.stringify(events));
-    } catch (error) {
-        console.warn("No se pudo guardar la caché de eventos:", error);
+    } catch (cacheError) {
+        console.warn("No se pudo guardar la caché de eventos:", cacheError);
     }
 
-    renderCalendar();
+    // Actualizar las tarjetas con los participantes y nombres definitivos.
     renderEvents();
 
     console.log("💾 Caché guardado:", events.length, "eventos");
