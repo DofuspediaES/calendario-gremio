@@ -749,18 +749,20 @@
             return;
         }
         if(status)status.textContent="Buscando imágenes en Dofuspedia…";
-        const pending=searchDofuspediaImages(state.event);
         state.imageSearchFor=state.event.name;
-        state.imageSearchPromise=pending;
-        try{
-            const found=await pending;
-            if(sequence!==draftSearchSequence||![...previewStates.values()].includes(state)||(state.manualRevision||0)!==manualRevision)return;
+        const pending=(async()=>{
+            const found=await searchDofuspediaImages(state.event);
+            if(sequence!==draftSearchSequence||![...previewStates.values()].includes(state)||(state.manualRevision||0)!==manualRevision)return null;
             state.background=found.background?.url?await loadCanvasImage(found.background.url,found.background.fallbackUrl,found.background.width,found.background.height):null;
             state.bosses=[];
             for(const boss of found.bosses||[]){try{state.bosses.push(await loadCanvasImage(boss.url,boss.fallbackUrl,boss.width,boss.height))}catch(error){console.warn("No se pudo cargar la imagen del jefe:",error)}}
             if(state.redraw)await state.redraw();
             if(status)status.textContent=found.background||found.bosses.length?"Imagen generada con recursos de Dofuspedia":"Imagen generada; no se encontraron imágenes para este título";
-        }catch(error){console.warn("No se pudieron buscar imágenes para la vista previa:",error);if(status)status.textContent="Imagen generada sin fondo; puedes buscar imágenes manualmente"}
+            return found;
+        })();
+        state.imageSearchPromise=pending;
+        try{await pending}
+        catch(error){console.warn("No se pudieron buscar imágenes para la vista previa:",error);if(status)status.textContent="Imagen generada sin fondo; puedes buscar imágenes manualmente"}
         finally{if(state.imageSearchPromise===pending)state.imageSearchPromise=null}
     }
     function openDraftPreview(){
