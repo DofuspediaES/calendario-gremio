@@ -714,6 +714,7 @@
         if (!key || typeof supabaseClient === "undefined") return;
         const state = previewStates.get(String(event?.id)) || previewStates.get("__draft__");
         if (!state) return;
+        if (state.imageSearchPromise) { try { await state.imageSearchPromise; } catch (_) {} }
         const backgroundUrl = isSafePresetImageUrl(state.background?.src);
         const bossUrls = state.bosses.map(boss => isSafePresetImageUrl(boss?.src)).filter(Boolean).slice(0, 8);
         if (!backgroundUrl && !bossUrls.length) return;
