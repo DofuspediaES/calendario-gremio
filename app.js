@@ -2667,6 +2667,9 @@ if (eventForm) {
                     data
                 );
                 window.__calendarNewEventId = data.id;
+                const discordRetryKey = "discord-publication-retry-" + data.id;
+                discordPublicationRetries.add(String(data.id));
+                sessionStorage.setItem(discordRetryKey, String(Date.now()));
                 window.EventImageEditor?.promoteDraft(data);
                 void window.EventImageEditor?.savePreset(data);
                 // ====================================
@@ -2758,6 +2761,7 @@ if (eventForm) {
 
                 // La miniatura y el aviso de Discord se procesan en segundo plano.
                 void (async () => {
+                    let discordPublished = false;
                     let discordThumbnailUrl = null;
                     try {
                         const discordThumbnailBase64 =
@@ -2792,10 +2796,20 @@ if (eventForm) {
                             console.error("⚠️ Error publicando en Discord:", discordError || discordData);
                             alert("La actividad se creó, pero no se publicó en Discord. Motivo: " + reason);
                         } else {
+                            discordPublished = true;
+                            sessionStorage.setItem(discordRetryKey, "done");
                             console.log("📢 Discord respondió:", discordData);
+                            const { data: refreshed } = await supabaseClient.from("events").select("*").eq("id", data.id).maybeSingle();
+                            if (refreshed) {
+                                events = events.map(item => String(item.id) === String(data.id) ? { ...item, ...refreshed } : item);
+                                localStorage.setItem("events", JSON.stringify(events));
+                            }
                         }
                     } catch (discordError) {
                         console.error("⚠️ Error enviando a Discord:", discordError);
+                    } finally {
+                        discordPublicationRetries.delete(String(data.id));
+                        if (!discordPublished) sessionStorage.removeItem(discordRetryKey);
                     }
                 })();
             }
