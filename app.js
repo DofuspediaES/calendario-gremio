@@ -1948,10 +1948,10 @@ function renderEvents() {
             participant => {
 
                 const selectedCharacters=(participant.event_participant_characters||[]).map(item=>item.characters).filter(Boolean);
-                const characterSummary=selectedCharacters.length?`<div class="participant-characters">${selectedCharacters.map(c=>classIconMarkup(c.class_key,22)).join("")}</div>`:"";
+                const characterSummary=selectedCharacters.length?`<div class="participant-characters">${selectedCharacters.map(c=>`<span class="participant-character">${classIconMarkup(c.class_key,19)}<span>${escapeHTML(c.name||CLASS_NAMES[c.class_key]||"Personaje")}</span></span>`).join("")}</div>`:"";
                 participantHTML += `
                     <div class="participant">
-                        ✅ ${escapeHTML(participant.player_name || "Jugador")}
+                        <span class="participant-player"><span class="participant-check">✓</span>${escapeHTML(participant.player_name || "Jugador")}</span>
                         ${characterSummary}
                     </div>
                 `;
@@ -3131,7 +3131,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (selected === null) return;
             creatorSelectedCharacterIds = selected;
             const selectedCharacters = characters.filter(character => selected.includes(Number(character.id)));
-            summary.textContent = selectedCharacters.length ? selectedCharacters.map(character => character.name + " (" + (CLASS_NAMES[character.class_key] || character.class_key) + ")").join(" · ") : "No llevarás personajes.";
+            summary.textContent = selectedCharacters.length ? selectedCharacters.map(character => character.name).join(" · ") : "No llevarás personajes.";
             button.textContent = "Editar selección";
         } catch (error) {
             console.error("No se pudo elegir los personajes del creador:", error);
