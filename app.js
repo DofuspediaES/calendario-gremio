@@ -959,13 +959,25 @@ function formatDate(date) {
 // CONVERSIÓN DE ZONA HORARIA
 // ============================================
 
+const dateTimeFormatterCache = new Map();
+
+function getCachedDateTimeFormatter(locale, options) {
+    const key = locale + "|" + JSON.stringify(options);
+    let formatter = dateTimeFormatterCache.get(key);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat(locale, options);
+        dateTimeFormatterCache.set(key, formatter);
+    }
+    return formatter;
+}
+
 function getTimezoneOffset(
     date,
     timezone
 ) {
 
     const parts =
-        new Intl.DateTimeFormat(
+        getCachedDateTimeFormatter(
             "en-US",
             {
                 timeZone:
@@ -1153,7 +1165,7 @@ function formatEventDateTime(
 
 
     const parts =
-        new Intl.DateTimeFormat(
+        getCachedDateTimeFormatter(
             "es-ES",
             {
                 timeZone:
@@ -1297,7 +1309,7 @@ function formatTime(
             .timeZone;
 
 
-    return new Intl.DateTimeFormat(
+    return getCachedDateTimeFormatter(
         "es-ES",
         {
             timeZone:
@@ -1528,7 +1540,7 @@ function renderCalendar() {
 
     // Agrupar las actividades una sola vez por fecha local del visitante.
     const viewerTimezone = getTimezone();
-    const viewerDateFormatter = new Intl.DateTimeFormat("en-CA", {
+    const viewerDateFormatter = getCachedDateTimeFormatter("en-CA", {
         timeZone: viewerTimezone,
         year: "numeric",
         month: "2-digit",
