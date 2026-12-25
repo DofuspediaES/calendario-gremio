@@ -351,6 +351,12 @@
         return {background:safeBackground,bosses};
     }
 
+    async function searchFileSuggestions(term) {
+        const query=cleanText(term).replace(/\s+/g," ").trim();if(query.length<2)return[];
+        const params=new URLSearchParams({action:"query",generator:"search",gsrsearch:query,gsrnamespace:"6",gsrlimit:"8",prop:"imageinfo",iiprop:"url",iiurlwidth:"180",format:"json",origin:"*"});
+        const response=await fetch(API+"?"+params.toString());if(!response.ok)throw new Error("Dofuspedia respondió con HTTP "+response.status+".");
+        const data=await response.json();return Object.values(data.query?.pages||{}).map(page=>{const info=page.imageinfo?.[0];return info?.url?{title:page.title||"",imageUrl:info.url,thumbnailUrl:info.thumburl||info.url}:null}).filter(Boolean).slice(0,8);
+    }
     function loadCanvasImage(url,fallbackUrl=null,expectedWidth=0,expectedHeight=0) {
         const load=source=>new Promise((resolve,reject)=>{
             const image=new Image();
@@ -925,7 +931,7 @@
     document.addEventListener("DOMContentLoaded", addPreviewButtons);
     window.addEventListener("load", () => setTimeout(addPreviewButtons, 500));
     window.addEventListener("calendar:event-created", event => generateCreatedEvent(event.detail?.eventId));
-    window.EventImageEditor = { openDraftPreview, updateDraftPreview, closeDraftPreview, promoteDraft, exportDiscordThumbnail, savePreset: saveVisualPreset };
+    window.EventImageEditor = { openDraftPreview, updateDraftPreview, closeDraftPreview, promoteDraft, exportDiscordThumbnail, savePreset: saveVisualPreset, searchFileSuggestions };
     setupTitleSuggestions();
     ["eventName", "eventType", "eventDate", "eventTime", "eventCapacity", "eventDescription"].forEach(id => {
         const field = document.getElementById(id);
