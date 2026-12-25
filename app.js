@@ -2611,6 +2611,7 @@ if (eventForm) {
                 );
                 window.__calendarNewEventId = data.id;
                 window.EventImageEditor?.promoteDraft(data);
+                void window.EventImageEditor?.savePreset(data);
                 // ====================================
                 // APUNTAR AUTOMÁTICAMENTE AL CREADOR
                 // ====================================
