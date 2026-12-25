@@ -1980,56 +1980,16 @@ function renderEvents() {
 
         let creatorButtonsHTML = "";
 
-
-        if (
-            isCreator &&
-            !isPast
-        ) {
-
+        if (isCreator) {
             creatorButtonsHTML = `
-                <div
-                    class="creator-actions"
-                    style="
-                        margin-top: 10px;
-                        display: flex;
-                        gap: 8px;
-                    "
-                >
-
-                    <button
-                        class="edit-button"
-                        onclick="openEditModal(${event.id})"
-                        style="
-                            background-color: #f39c12;
-                            color: white;
-                            border: none;
-                            padding: 6px 12px;
-                            border-radius: 4px;
-                            cursor: pointer;
-                        "
-                    >
-                        ✏️ Editar
-                    </button>
-
-
-                    <button
-                        class="delete-button"
-                        onclick="deleteEvent(${event.id})"
-                        style="
-                            background-color: #e74c3c;
-                            color: white;
-                            border: none;
-                            padding: 6px 12px;
-                            border-radius: 4px;
-                            cursor: pointer;
-                        "
-                    >
-                        🗑️ Eliminar
-                    </button>
-
+                <div class="creator-actions" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+                    <button class="results-manage-button" onclick="openEventResults(${event.id})" style="background:#806b3f;color:#fff;border:1px solid #a58a51;padding:6px 12px;border-radius:5px;cursor:pointer">📋 Registrar resultados</button>
+                    ${!isPast ? `
+                    <button class="edit-button" onclick="openEditModal(${event.id})" style="background-color:#f39c12;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer">✏️ Editar</button>
+                    <button class="delete-button" onclick="deleteEvent(${event.id})" style="background-color:#e74c3c;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer">🗑️ Eliminar</button>
+                    ` : ""}
                 </div>
             `;
-
         }
 
 
@@ -2234,6 +2194,57 @@ async function notifyParticipantChange(eventId, type, participantName) {
         }
     });
     if (error || data?.error) console.warn("⚠️ No se pudo enviar la notificación Push:", error || data);
+}
+
+async function openEventResults(eventId) {
+    const event = events.find(item => Number(item.id) === Number(eventId));
+    if (!event || !currentUser) return;
+    const isCreator = event.user_id === currentUser.id;
+    const modal = document.createElement("div");
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:100001;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+    modal.innerHTML = `
+        <div style="background:#242424;color:#eee;width:100%;max-width:620px;max-height:90vh;overflow:auto;border:1px solid #51483e;border-radius:12px;padding:20px;box-sizing:border-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0">📋 Resultados</h2><button type="button" data-close style="background:#444;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer">Cerrar</button></div>
+            <p style="color:#aaa;font-size:13px;margin:8px 0 16px">${escapeHTML(event.name)}</p>
+            ${isCreator ? `
+            <form data-result-form style="display:grid;gap:10px;background:#1b1b1b;border:1px solid #3d3d3d;border-radius:8px;padding:12px;margin-bottom:16px">
+                <label style="display:grid;gap:5px;font-size:13px">Tipo de resultado<select name="type" style="padding:9px;background:#292929;color:#eee;border:1px solid #555;border-radius:5px"><option value="mission">🗺️ Misión completada</option><option value="achievement">🏆 Logro conseguido</option><option value="item">🎁 Objeto obtenido</option><option value="free">➕ Libre</option></select></label>
+                <label data-character-wrap style="display:grid;gap:5px;font-size:13px">Personaje<input name="character" maxlength="80" required placeholder="Nombre del personaje" style="padding:9px;background:#292929;color:#eee;border:1px solid #555;border-radius:5px"></label>
+                <label style="display:grid;gap:5px;font-size:13px"><span data-title-label>Nombre de la misión / logro / objeto</span><input name="title" maxlength="180" required placeholder="Nombre del resultado" style="padding:9px;background:#292929;color:#eee;border:1px solid #555;border-radius:5px"></label>
+                <label data-quantity-wrap style="display:none;gap:5px;font-size:13px">Cantidad<input name="quantity" type="number" min="1" max="9999" value="1" style="padding:9px;background:#292929;color:#eee;border:1px solid #555;border-radius:5px"></label>
+                <label data-description-wrap style="display:none;gap:5px;font-size:13px">Descripción adicional<textarea name="description" maxlength="500" rows="2" placeholder="Detalles del resultado libre..." style="padding:9px;background:#292929;color:#eee;border:1px solid #555;border-radius:5px"></textarea></label>
+                <button type="submit" style="background:#8a7548;color:#fff;border:0;border-radius:6px;padding:10px;font-weight:bold;cursor:pointer">Guardar resultado</button>
+            </form>` : ""}
+            <div data-results-list style="display:grid;gap:8px"><span style="color:#999">Cargando resultados...</span></div>
+        </div>`;
+    document.body.appendChild(modal);
+    modal.querySelector("[data-close]").onclick=()=>modal.remove();
+    modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});
+    const form=modal.querySelector("[data-result-form]");
+    if(form){
+        const type=form.elements.type,character=form.elements.character,quantity=form.querySelector("[data-quantity-wrap]"),description=form.querySelector("[data-description-wrap]"),characterWrap=form.querySelector("[data-character-wrap]"),titleLabel=form.querySelector("[data-title-label]");
+        const updateFields=()=>{quantity.style.display=type.value==="item"?"grid":"none";description.style.display=type.value==="free"?"grid":"none";characterWrap.style.display=type.value==="free"?"none":"grid";character.required=type.value!=="free";titleLabel.textContent=type.value==="mission"?"Nombre de la misión":type.value==="achievement"?"Nombre del logro":type.value==="item"?"Nombre del objeto":"Nombre del resultado libre"};
+        type.addEventListener("change",updateFields);updateFields();
+        form.addEventListener("submit",async e=>{
+            e.preventDefault();const submit=form.querySelector("button[type=submit]");submit.disabled=true;submit.textContent="Guardando...";
+            try{
+                const{data,error}=await supabaseClient.functions.invoke("discord-event",{body:{action:"web_save_result",event_id:eventId,result_type:type.value,character_name:character.value.trim(),title:form.elements.title.value.trim(),quantity:Number(form.elements.quantity.value)||1,description:form.elements.description.value.trim()}});
+                if(error||data?.error)throw new Error(data?.error||error?.message||"No se pudo guardar.");
+                form.reset();updateFields();await refreshResults();alert("✅ Resultado guardado.");
+            }catch(error){console.error(error);alert(error.message||"No se pudo guardar el resultado.");}
+            finally{submit.disabled=false;submit.textContent="Guardar resultado"}
+        });
+    }
+    async function refreshResults(){
+        const list=modal.querySelector("[data-results-list]");
+        const{data,error}=await supabaseClient.from("event_results").select("*").eq("event_id",eventId).order("created_at",{ascending:true}).order("id",{ascending:true});
+        if(error){list.textContent="No se pudieron cargar los resultados.";console.error(error);return}
+        if(!data?.length){list.innerHTML='<div style="color:#999;padding:12px;text-align:center">Todavía no hay resultados registrados.</div>';return}
+        const labels={mission:"🗺️ Misión completada",achievement:"🏆 Logro conseguido",item:"🎁 Objeto obtenido",free:"➕ Libre"};
+        list.innerHTML=data.map(row=>`<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;background:#1b1b1b;border:1px solid #3b3b3b;border-radius:7px;padding:10px"><div style="min-width:0"><div style="font-size:11px;color:#c5b285;margin-bottom:4px">${labels[row.result_type]||"Resultado"}</div><strong>${escapeHTML(row.character_name||"Participación libre")}</strong><div>${escapeHTML(row.title)}${row.result_type==="item"?" ×"+Number(row.quantity||1):""}</div>${row.description?`<div style="color:#aaa;font-size:12px;margin-top:4px">${escapeHTML(row.description)}</div>`:""}</div>${isCreator?`<button type="button" data-delete-result="${row.id}" style="background:#552d2d;color:#fff;border:0;border-radius:5px;padding:6px 9px;cursor:pointer">Eliminar</button>`:""}</div>`).join("");
+        list.querySelectorAll("[data-delete-result]").forEach(button=>button.addEventListener("click",async()=>{if(!confirm("¿Eliminar este resultado?"))return;button.disabled=true;const{data,error}=await supabaseClient.functions.invoke("discord-event",{body:{action:"web_delete_result",event_id:eventId,result_id:Number(button.dataset.deleteResult)}});if(error||data?.error){alert(data?.error||error?.message||"No se pudo eliminar.");button.disabled=false;return}await refreshResults()}));
+    }
+    await refreshResults();
 }
 
 async function joinEvent(eventId) {
