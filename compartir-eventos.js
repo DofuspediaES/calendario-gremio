@@ -518,6 +518,7 @@
                 remove.type = "button";
                 remove.textContent = "✕ Eliminar";
                 remove.addEventListener("click", async () => {
+                    state.manualRevision = (state.manualRevision || 0) + 1;
                     state.bosses.splice(index, 1);
                     try { await redraw(); } catch (error) { status.textContent = error.message; }
                 });
@@ -556,6 +557,7 @@
                     bg.addEventListener("click", async () => {
                         bg.disabled = true;
                         try {
+                            state.manualRevision = (state.manualRevision || 0) + 1;
                             state.background = await loadCanvasImage(url, fallbackUrl, expectedWidth, expectedHeight);
                             await redraw();
                             status.textContent = "Fondo actualizado";
@@ -567,6 +569,7 @@
                     boss.addEventListener("click", async () => {
                         boss.disabled = true;
                         try {
+                            state.manualRevision = (state.manualRevision || 0) + 1;
                             state.bosses.push(await loadCanvasImage(url, fallbackUrl, expectedWidth, expectedHeight));
                             await redraw();
                             status.textContent = "Jefe añadido";
@@ -676,18 +679,81 @@
     let draftSearchSequence = 0;
     let titleSuggestionTimer = null;
     let titleSuggestionSequence = 0;
+    function getPresetTitleKey(value) {
+        return normalizeTitle(value).slice(0, 180);
+    }
+    function isSafePresetImageUrl(value) {
+        try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.href : null; }
+        catch (_) { return null; }
+    }
+    async function loadVisualPreset(title) {
+        const key = getPresetTitleKey(title);
+        if (!key || typeof supabaseClient === "undefined") return null;
+        try {
+            const { data, error } = await supabaseClient.from("event_visual_presets")
+                .select("background_url,boss_urls").eq("title_key", key).maybeSingle();
+            if (error) throw error;
+            if (!data) return null;
+            const backgroundUrl = isSafePresetImageUrl(data.background_url);
+            const bossUrls = Array.isArray(data.boss_urls) ? data.boss_urls.map(isSafePresetImageUrl).filter(Boolean).slice(0, 8) : [];
+            const background = backgroundUrl ? await loadCanvasImage(backgroundUrl) : null;
+            const bosses = [];
+            for (const url of bossUrls) {
+                try { bosses.push(await loadCanvasImage(url)); }
+                catch (error) { console.warn("No se pudo recuperar un jefe guardado:", error); }
+            }
+            return { background, bosses };
+        } catch (error) {
+            console.warn("No se pudo consultar la configuración guardada del título:", error);
+            return null;
+        }
+    }
+    async function saveVisualPreset(event) {
+        const title = cleanText(event?.name);
+        const key = getPresetTitleKey(title);
+        if (!key || typeof supabaseClient === "undefined") return;
+        const state = previewStates.get(String(event?.id)) || previewStates.get("__draft__");
+        if (!state) return;
+        const backgroundUrl = isSafePresetImageUrl(state.background?.src);
+        const bossUrls = state.bosses.map(boss => isSafePresetImageUrl(boss?.src)).filter(Boolean).slice(0, 8);
+        if (!backgroundUrl && !bossUrls.length) return;
+        try {
+            const { error } = await supabaseClient.from("event_visual_presets").upsert({
+                title_key: key,
+                title: title.slice(0, 180),
+                background_url: backgroundUrl,
+                boss_urls: bossUrls,
+                updated_at: new Date().toISOString()
+            }, { onConflict: "title_key" });
+            if (error) throw error;
+            console.log("💾 Configuración de fondo y jefes guardada para:", title);
+        } catch (error) {
+            console.warn("No se pudo guardar la configuración visual del título:", error);
+        }
+    }
     async function refreshDraftImages() {
         const state=previewStates.get("__draft__"); if(!state)return;
         state.event=readDraftEvent(); const sequence=++draftSearchSequence;
+        const manualRevision=state.manualRevision||0;
         const status=document.querySelector("#eventImageGeneratorPreview .event-image-preview-status");
         if(!state.event.name||state.event.name.length<3){state.background=null;state.bosses=[];if(state.redraw)await state.redraw();if(status)status.textContent="Escribe el nombre para buscar imágenes en Dofuspedia";return}
+        if(status)status.textContent="Comprobando configuración guardada…";
+        const saved = await loadVisualPreset(state.event.name);
+        if(sequence!==draftSearchSequence||![...previewStates.values()].includes(state))return;
+        if(saved&&(saved.background||saved.bosses.length)&&(state.manualRevision||0)===manualRevision){
+            state.background=saved.background;
+            state.bosses=saved.bosses;
+            if(state.redraw)await state.redraw();
+            if(status)status.textContent="Configuración guardada recuperada para este título";
+            return;
+        }
         if(status)status.textContent="Buscando imágenes en Dofuspedia…";
         const pending=searchDofuspediaImages(state.event);
         state.imageSearchFor=state.event.name;
         state.imageSearchPromise=pending;
         try{
             const found=await pending;
-            if(sequence!==draftSearchSequence||![...previewStates.values()].includes(state))return;
+            if(sequence!==draftSearchSequence||![...previewStates.values()].includes(state)||(state.manualRevision||0)!==manualRevision)return;
             state.background=found.background?.url?await loadCanvasImage(found.background.url,found.background.fallbackUrl,found.background.width,found.background.height):null;
             state.bosses=[];
             for(const boss of found.bosses||[]){try{state.bosses.push(await loadCanvasImage(boss.url,boss.fallbackUrl,boss.width,boss.height))}catch(error){console.warn("No se pudo cargar la imagen del jefe:",error)}}
@@ -856,7 +922,7 @@
     document.addEventListener("DOMContentLoaded", addPreviewButtons);
     window.addEventListener("load", () => setTimeout(addPreviewButtons, 500));
     window.addEventListener("calendar:event-created", event => generateCreatedEvent(event.detail?.eventId));
-    window.EventImageEditor = { openDraftPreview, updateDraftPreview, closeDraftPreview, promoteDraft, exportDiscordThumbnail };
+    window.EventImageEditor = { openDraftPreview, updateDraftPreview, closeDraftPreview, promoteDraft, exportDiscordThumbnail, savePreset: saveVisualPreset };
     setupTitleSuggestions();
     ["eventName", "eventType", "eventDate", "eventTime", "eventCapacity", "eventDescription"].forEach(id => {
         const field = document.getElementById(id);
