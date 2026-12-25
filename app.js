@@ -105,6 +105,8 @@ const changeNameButton = document.getElementById("changeNameButton");
 let currentDate = new Date();
 let events = [];
 let participants = [];
+let participantsByEvent = new Map();
+let joinedEventIds = new Set();
 let currentUser = null;
 let currentProfile = null;
 let editingEventId = null;
@@ -753,249 +755,133 @@ async function enableNotifications() {
 async function loadEvents() {
     console.time("⏱️ loadEvents");
 
-    // 1. CARGAR DESDE CACHÉ
-    const cached = localStorage.getItem("events");
+    // Mostrar inmediatamente los datos guardados en el navegador.
+    try {
+        const cachedEvents = localStorage.getItem("events");
+        const cachedParticipants = localStorage.getItem("event_participants");
 
-    if (cached) {
-
-        try {
-
-            const parsed =
-                JSON.parse(cached);
-
-            if (
-                Array.isArray(parsed) &&
-                parsed.length > 0
-            ) {
-
-                events = parsed;
-
-                console.log(
-                    "📦 Cargado desde caché:",
-                    events.length,
-                    "eventos"
-                );
-
-                await loadParticipants();
-
-                renderCalendar();
-                renderEvents();
-
-            }
-
-        } catch (e) {
-
-            console.warn(
-                "Caché corrupto, ignorando..."
-            );
-
+        if (cachedEvents) {
+            const parsedEvents = JSON.parse(cachedEvents);
+            if (Array.isArray(parsedEvents)) events = parsedEvents;
         }
 
+        if (cachedParticipants) {
+            const parsedParticipants = JSON.parse(cachedParticipants);
+            if (Array.isArray(parsedParticipants)) {
+                participants = parsedParticipants;
+                rebuildParticipantIndex();
+            }
+        }
+
+        if (cachedEvents || cachedParticipants) {
+            renderCalendar();
+            renderEvents();
+        }
+    } catch (error) {
+        console.warn("No se pudo utilizar la caché local:", error);
     }
 
+    // Descargar eventos y participantes al mismo tiempo.
+    const [eventsResult] = await Promise.all([
+        supabaseClient
+            .from("events")
+            .select("*")
+            .order("event_date", { ascending: true })
+            .order("event_time", { ascending: true }),
+        loadParticipants()
+    ]);
 
-    // 2. CARGAR DESDE SUPABASE
-    const {
-        data,
-        error
-    } = await supabaseClient
-
-        .from("events")
-
-        .select("*")
-
-        .order(
-            "event_date",
-            {
-                ascending: true
-            }
-        )
-
-        .order(
-            "event_time",
-            {
-                ascending: true
-            }
-        );
-
+    const { data, error } = eventsResult;
 
     if (error) {
-
-        console.error(
-            "Error cargando eventos:",
-            error
-        );
-
+        console.error("Error cargando eventos:", error);
+        console.timeEnd("⏱️ loadEvents");
         return;
-
     }
 
+    events = data || [];
 
-    // 3. ACTUALIZAR EVENTOS
-    events =
-        data || [];
+    // Cargar los nombres de los creadores.
+    const creatorIds = [...new Set(events.map(event => event.user_id).filter(Boolean))];
 
-
-    // ========================================
-    // CARGAR NOMBRES DE LOS CREADORES
-    // ========================================
-
-    const creatorIds = [
-        ...new Set(
-            events
-                .map(
-                    event =>
-                        event.user_id
-                )
-                .filter(Boolean)
-        )
-    ];
-
-
-    if (
-        creatorIds.length > 0
-    ) {
-
-        const {
-            data: profiles,
-            error: profilesError
-        } = await supabaseClient
-
+    if (creatorIds.length > 0) {
+        const { data: profiles, error: profilesError } = await supabaseClient
             .from("profiles")
-
-            .select(
-                "id, player_name"
-            )
-
-            .in(
-                "id",
-                creatorIds
-            );
-
+            .select("id, player_name")
+            .in("id", creatorIds);
 
         if (profilesError) {
-
-            console.error(
-                "Error cargando creadores:",
-                profilesError
-            );
-
+            console.error("Error cargando creadores:", profilesError);
         } else {
-
-            const profilesMap = {};
-
-
-            profiles.forEach(
-                profile => {
-
-                    profilesMap[
-                        profile.id
-                    ] =
-                        profile.player_name;
-
-                }
+            const profilesMap = new Map(
+                (profiles || []).map(profile => [profile.id, profile.player_name])
             );
 
-
-            events.forEach(
-                event => {
-
-                    event.creator_name =
-                        profilesMap[
-                            event.user_id
-                        ] ||
-                        "Usuario";
-
-                }
-            );
-
+            events.forEach(event => {
+                event.creator_name = profilesMap.get(event.user_id) || "Usuario";
+            });
         }
-
     }
 
-
-    // ========================================
-    // CARGAR PARTICIPANTES
-    // ========================================
-
-    await loadParticipants();
-
-
-    // ========================================
-    // RENDERIZAR
-    // ========================================
+    // Guardar y mostrar la versión actualizada.
+    try {
+        localStorage.setItem("events", JSON.stringify(events));
+    } catch (error) {
+        console.warn("No se pudo guardar la caché de eventos:", error);
+    }
 
     renderCalendar();
-
     renderEvents();
 
-
-    // ========================================
-    // GUARDAR CACHÉ
-    // ========================================
-
-    localStorage.setItem(
-        "events",
-        JSON.stringify(events)
-    );
-
-
-    console.log(
-        "💾 Caché guardado:",
-        events.length,
-        "eventos"
-    );
-
-
-    console.timeEnd(
-        "⏱️ loadEvents"
-    );
-
+    console.log("💾 Caché guardado:", events.length, "eventos");
+    console.timeEnd("⏱️ loadEvents");
 }
 
 
+// ============================================
+// ÍNDICE Y CARGA DE PARTICIPANTES
+// ============================================
 
-// ============================================
-// CARGAR PARTICIPANTES
-// ============================================
+function rebuildParticipantIndex() {
+    participantsByEvent = new Map();
+    joinedEventIds = new Set();
+
+    participants.forEach(participant => {
+        if (!participantsByEvent.has(participant.event_id)) {
+            participantsByEvent.set(participant.event_id, []);
+        }
+
+        participantsByEvent.get(participant.event_id).push(participant);
+
+        if (currentUser && participant.user_id === currentUser.id) {
+            joinedEventIds.add(participant.event_id);
+        }
+    });
+}
+
 
 async function loadParticipants() {
-
-    const {
-        data,
-        error
-    } = await supabaseClient
-
-        .from(
-            "event_participants"
-        )
-
+    const { data, error } = await supabaseClient
+        .from("event_participants")
         .select("*");
 
-
     if (error) {
-
-        console.error(
-            "Error cargando participantes:",
-            error
-        );
-
-        return;
-
+        console.error("Error cargando participantes:", error);
+        return false;
     }
 
+    participants = data || [];
+    rebuildParticipantIndex();
 
-    participants =
-        data || [];
+    try {
+        localStorage.setItem("event_participants", JSON.stringify(participants));
+    } catch (cacheError) {
+        console.warn("No se pudo guardar la caché de participantes:", cacheError);
+    }
 
-
-    console.log(
-        "👥 Participantes cargados:",
-        participants.length
-    );
-
+    console.log("👥 Participantes cargados:", participants.length);
+    return true;
 }
-
 
 
 // ============================================
@@ -1542,38 +1428,13 @@ function getEventIcon(
 // PARTICIPANTES
 // ============================================
 
-function getEventParticipants(
-    eventId
-) {
-
-    return participants.filter(
-        participant =>
-            participant.event_id ===
-            eventId
-    );
-
+function getEventParticipants(eventId) {
+    return participantsByEvent.get(eventId) || [];
 }
 
 
-function isJoined(
-    eventId
-) {
-
-    if (!currentUser) {
-
-        return false;
-
-    }
-
-
-    return participants.some(
-        participant =>
-            participant.event_id ===
-                eventId &&
-            participant.user_id ===
-                currentUser.id
-    );
-
+function isJoined(eventId) {
+    return !!currentUser && joinedEventIds.has(eventId);
 }
 
 
@@ -1612,6 +1473,36 @@ function renderCalendar() {
 
 
     calendar.innerHTML = "";
+
+    // Agrupar las actividades una sola vez por fecha local del visitante.
+    const viewerTimezone = getTimezone();
+    const viewerDateFormatter = new Intl.DateTimeFormat("en-CA", {
+        timeZone: viewerTimezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    });
+    const eventsByViewerDate = new Map();
+
+    events.forEach(event => {
+        if (!event.event_date || !event.event_time) return;
+
+        const eventDateTime = eventDateTimeToDate(
+            event.event_date,
+            event.event_time,
+            event.timezone
+        );
+
+        if (!eventDateTime) return;
+
+        const viewerDate = viewerDateFormatter.format(eventDateTime);
+
+        if (!eventsByViewerDate.has(viewerDate)) {
+            eventsByViewerDate.set(viewerDate, []);
+        }
+
+        eventsByViewerDate.get(viewerDate).push(event);
+    });
 
 
     const year =
@@ -1751,74 +1642,8 @@ function renderCalendar() {
         );
 
 
-        // ====================================
-        // BUSCAR EVENTOS
-        // SEGÚN LA FECHA DEL LECTOR
-        // ====================================
-
         const dayEvents =
-            events.filter(
-                event => {
-
-                    if (
-                        !event.event_date ||
-                        !event.event_time
-                    ) {
-
-                        return false;
-
-                    }
-
-
-                    const eventDateTime =
-                        eventDateTimeToDate(
-                            event.event_date,
-                            event.event_time,
-                            event.timezone
-                        );
-
-
-                    if (!eventDateTime) {
-
-                        return false;
-
-                    }
-
-
-                    const viewerTimezone =
-                        Intl.DateTimeFormat()
-                            .resolvedOptions()
-                            .timeZone;
-
-
-                    const viewerDate =
-                        new Intl.DateTimeFormat(
-                            "en-CA",
-                            {
-                                timeZone:
-                                    viewerTimezone,
-
-                                year:
-                                    "numeric",
-
-                                month:
-                                    "2-digit",
-
-                                day:
-                                    "2-digit"
-                            }
-                        ).format(
-                            eventDateTime
-                        );
-
-
-                    return (
-                        viewerDate ===
-                        dateString
-                    );
-
-                }
-            );
+            eventsByViewerDate.get(dateString) || [];
 
 
         // ====================================
