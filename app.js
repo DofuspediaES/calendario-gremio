@@ -2202,14 +2202,25 @@ function renderEvents() {
         `;
 
 
-        eventsList.appendChild(
-            card
-        );
+        eventsList.appendChild(card);
+        const inlineResults=document.createElement("div");inlineResults.className="event-inline-results";inlineResults.dataset.inlineResults=String(event.id);card.appendChild(inlineResults);void renderInlineEventResults(event.id,inlineResults);
 
     });
 
 }
 
+
+
+
+// Mostrar los resultados dentro de la tarjeta, sin abrir un panel aparte.
+async function renderInlineEventResults(eventId,host){
+    if(!host)return;
+    const{data,error}=await supabaseClient.from("event_results").select("result_type,character_name,title,quantity,description").eq("event_id",eventId).order("created_at",{ascending:true}).order("id",{ascending:true});
+    if(error){console.error("Error cargando resultados de la actividad:",eventId,error);host.innerHTML="";return;}
+    if(!data?.length){host.innerHTML="";host.classList.remove("has-results");return;}
+    const labels={participation:"Participación",item:"Objeto obtenido",achievement:"Logro conseguido",challenge:"Desafío completado",mission:"Misión completada",reward:"Recompensa obtenida",floor:"Piso completado",commission:"Encargo completado",objective:"Objetivo completado",capture:"Objetivo capturado",other:"Otro resultado",free:"Otro resultado"};
+    host.classList.add("has-results");host.innerHTML='<div class="event-inline-results-title">📋 Resultados</div>'+data.map(row=>{const type=String(row.result_type||"other"),label=labels[type]||"Resultado",who=escapeHTML(row.character_name||"Sin usuario/personaje"),detail=type==="participation"?"":'<span class="event-inline-result-detail">'+escapeHTML(String(row.title||"").replace(/\\.(png|jpe?g|webp|gif)$/i,""))+(type==="item"?" ×"+Number(row.quantity||1):"")+(row.description?" — "+escapeHTML(row.description):"")+'</span>';return '<div class="event-inline-result"><span class="event-inline-result-label">'+label+'</span><strong>'+who+'</strong>'+detail+'</div>'}).join("");
+}
 
 // ============================================
 // APUNTARSE A UN EVENTO
@@ -2250,8 +2261,8 @@ const makeRow=()=>{const row=document.createElement("div");row.className="result
 const addRow=()=>rowsHost.appendChild(makeRow());modal.querySelector("[data-add-row]").addEventListener("click",addRow);addRow();
 form.addEventListener("submit",async e=>{e.preventDefault();const rows=[...rowsHost.querySelectorAll(".result-entry-row")];if(!rows.length){alert("Agrega al menos un resultado.");return}const payload=rows.map(row=>{const type=row.querySelector('[name="type"]').value,title=row.querySelector('[name="title"]').value.trim();return{result_type:type,character_name:row.querySelector('[name="character"]').value.trim(),title:type==="mission"?event.name:type==="participation"?(typeLabels[type]||"Participación"):title,quantity:type==="item"?Number(row.querySelector('[name="quantity"]').value)||1:1}});if(payload.some(r=>!r.character_name||!r.title)){alert("Completa el usuario/personaje y el resultado de todas las filas.");return}const save=form.querySelector(".results-save");save.disabled=true;save.textContent="Guardando resultados…";try{const{data,error}=await supabaseClient.functions.invoke("discord-event",{body:{action:"web_save_results",event_id:eventId,results:payload}});if(error||data?.error)throw new Error(data?.error||error?.message||"No se pudieron guardar los resultados.");rowsHost.innerHTML="";addRow();await refreshResults();alert("✅ "+payload.length+" resultado(s) guardado(s).")}catch(error){console.error(error);alert(error.message||"No se pudieron guardar los resultados.")}finally{save.disabled=false;save.textContent="Guardar resultados"}});
 }
-async function refreshResults(){const list=modal.querySelector("[data-results-list]"),{data,error}=await supabaseClient.from("event_results").select("*").eq("event_id",eventId).order("created_at",{ascending:true}).order("id",{ascending:true});if(error){list.textContent="No se pudieron cargar los resultados.";console.error(error);return}if(!data?.length){list.innerHTML='<div class="results-empty">Todavía no hay resultados registrados.</div>';return}const legacy={mission:"Misión completada",achievement:"Logro conseguido",item:"Objeto",free:"Otro"};list.innerHTML=data.map(row=>{const label=typeLabels[row.result_type]||legacy[row.result_type]||"Resultado";return'<article class="result-list-row"><div class="result-list-copy"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(row.character_name||"Sin usuario/personaje")+'</strong>'+(row.result_type==="participation"?"":'<div>'+escapeHTML(row.title||"")+(row.result_type==="item"?" ×"+Number(row.quantity||1):"")+'</div>')+'</div>'+(isCreator?'<button type="button" data-delete-result="'+Number(row.id)+'" class="result-delete">Eliminar</button>':"")+'</article>'}).join("");list.querySelectorAll("[data-delete-result]").forEach(button=>button.addEventListener("click",async()=>{if(!confirm("¿Eliminar este resultado?"))return;button.disabled=true;const{data,error}=await supabaseClient.functions.invoke("discord-event",{body:{action:"web_delete_result",event_id:eventId,result_id:Number(button.dataset.deleteResult)}});if(error||data?.error){alert(data?.error||error?.message||"No se pudo eliminar.");button.disabled=false;return}await refreshResults()}))}
-await refreshResults();
+async function refreshResults(){const list=modal.querySelector("[data-results-list]"),{data,error}=await supabaseClient.from("event_results").select("*").eq("event_id",eventId).order("created_at",{ascending:true}).order("id",{ascending:true});if(error){list.textContent="No se pudieron cargar los resultados.";console.error(error);return}if(!data?.length){list.innerHTML='<div class="results-empty">Todavía no hay resultados registrados.</div>';return}const legacy={mission:"Misión completada",achievement:"Logro conseguido",item:"Objeto",free:"Otro"};list.innerHTML=data.map(row=>{const label=typeLabels[row.result_type]||legacy[row.result_type]||"Resultado";return'<article class="result-list-row"><div class="result-list-copy"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(row.character_name||"Sin usuario/personaje")+'</strong>'+(row.result_type==="participation"?"":'<div>'+escapeHTML(row.title||"")+(row.result_type==="item"?" ×"+Number(row.quantity||1):"")+'</div>')+'</div>'+(isCreator?'<button type="button" data-delete-result="'+Number(row.id)+'" class="result-delete">Eliminar</button>':"")+'</article>'}).join("");list.querySelectorAll("[data-delete-result]").forEach(button=>button.addEventListener("click",async()=>{if(!confirm("¿Eliminar este resultado?"))return;button.disabled=true;const{data,error}=await supabaseClient.functions.invoke("discord-event",{body:{action:"web_delete_result",event_id:eventId,result_id:Number(button.dataset.deleteResult)}});if(error||data?.error){alert(data?.error||error?.message||"No se pudo eliminar.");button.disabled=false;return}await refreshResults();const inline=document.querySelector('.event-card[data-event-id="'+eventId+'"] [data-inline-results]');if(inline)await renderInlineEventResults(eventId,inline)}))}
+await refreshResults();const inline=document.querySelector('.event-card[data-event-id="'+eventId+'"] [data-inline-results]');if(inline)await renderInlineEventResults(eventId,inline);
 }
 
 const DOFUS_CLASSES=[["feca","Feca"],["osamodas","Osamodas"],["enutrof","Anutrof"],["sram","Sram"],["xelor","Xelor"],["ecaflip","Zurcarák"],["eniripsa","Aniripsa"],["iop","Yopuka"],["cra","Ocra"],["sadida","Sadida"],["sacrier","Sacrógrito"],["pandawa","Pandawa"],["rogue","Tymador"],["masqueraider","Zobal"],["foggernaut","Steamer"],["eliotrope","Selotrop"],["huppermage","Hipermago"],["ouginak","Uginak"],["forgelance","Forjalanza"],["belíade","Belíade"]].sort((a,b)=>a[1].localeCompare(b[1],"es",{sensitivity:"base"}));
