@@ -870,7 +870,7 @@ function rebuildParticipantIndex() {
 async function loadParticipants() {
     const { data, error } = await supabaseClient
         .from("event_participants")
-        .select("*");
+        .select("*,event_participant_characters(character_id,characters(id,name,class_key))");
 
     if (error) {
         console.error("Error cargando participantes:", error);
@@ -2264,9 +2264,9 @@ async function joinEvent(eventId) {
         const playerName = currentProfile?.player_name ||
             currentUser.user_metadata?.full_name ||
             currentUser.user_metadata?.username || "Jugador";
-        const selectedClasses=await openEventClassPicker();
-        if(selectedClasses===null)return;
-        await syncParticipantWithServer(eventId, "join", selectedClasses);
+        const selectedCharacters=await openEventCharacterPicker();
+        if(selectedCharacters===null)return;
+        await syncParticipantWithServer(eventId, "join", selectedCharacters);
         await notifyParticipantChange(eventId, "participant_joined", playerName);
         await loadEvents();
     } catch (error) {
@@ -3035,5 +3035,6 @@ async function initApp() {
 console.log("✅ app.js llegó hasta el final");
 
 document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("manageCharactersButton")?.addEventListener("click", openCharactersManager);
     initApp();
 });
