@@ -2611,115 +2611,109 @@ if (eventForm) {
                 );
                 window.__calendarNewEventId = data.id;
                 window.EventImageEditor?.promoteDraft(data);
-                let discordThumbnailBase64 = null;
-                let discordThumbnailUrl = null;
-                try {
-                    discordThumbnailBase64 = await window.EventImageEditor?.exportDiscordThumbnail(data.id) || null;
-                    if (discordThumbnailBase64) {
-                        const { data: thumbnailData, error: thumbnailError } = await supabaseClient.functions.invoke("discord-event", {
-                            body: {
-                                action: "upload_thumbnail",
-                                event_id: data.id,
-                                thumbnail_base64: discordThumbnailBase64
-                            }
-                        });
-                        if (thumbnailError) throw thumbnailError;
-                        discordThumbnailUrl = thumbnailData?.url || null;
-                    }
-                } catch (imageError) {
-                    console.warn("⚠️ No se pudo preparar o subir la miniatura de Discord:", imageError);
-                }
-
                 // ====================================
-// APUNTAR AUTOMÁTICAMENTE AL CREADOR
-// ====================================
-
-const {
-    error: participantError
-} = await supabaseClient
-    .from("event_participants")
-    .upsert(
-        {
-            event_id: data.id,
-            user_id: currentUser.id,
-            player_name: currentProfile?.player_name || null
-        },
-        {
-            onConflict: "event_id,user_id"
-        }
-    );
-
-if (participantError) {
-
-    console.error(
-        "❌ Error apuntando al creador:",
-        participantError
-    );
-
-    alert(
-        "⚠️ La actividad se creó, pero no se pudo registrar tu inscripción."
-    );
-
-} else {
-
-    console.log(
-        "🟢 Creador apuntado automáticamente:",
-        {
-            event_id: data.id,
-            user_id: currentUser.id
-        }
-    );
-
-}
-
-                alert(
-                    "✅ Actividad creada correctamente."
-                );
-
-                // ====================================
-                // AVISAR A DISCORD
+                // APUNTAR AUTOMÁTICAMENTE AL CREADOR
                 // ====================================
 
-                try {
-
-                    const {
-                        data: discordData,
-                        error: discordError
-                    } = await supabaseClient.functions.invoke(
-                        "discord-event",
+                const {
+                    error: participantError
+                } = await supabaseClient
+                    .from("event_participants")
+                    .upsert(
                         {
-                            body: {
-    ...data,
-    player_name: currentProfile?.player_name || null,
-    discord_thumbnail_url: discordThumbnailUrl
-}
+                            event_id: data.id,
+                            user_id: currentUser.id,
+                            player_name: currentProfile?.player_name || null
+                        },
+                        {
+                            onConflict: "event_id,user_id"
                         }
                     );
 
-                    if (discordError) {
+                if (participantError) {
+                    console.error("❌ Error apuntando al creador:", participantError);
+                    alert("⚠️ La actividad se creó, pero no se pudo registrar tu inscripción.");
+                } else {
+                    const newParticipant = {
+                        event_id: data.id,
+                        user_id: currentUser.id,
+                        player_name: currentProfile?.player_name || null
+                    };
+                    participants = participants.filter(item =>
+                        !(String(item.event_id) === String(data.id) && item.user_id === currentUser.id)
+                    );
+                    participants.push(newParticipant);
+                    rebuildParticipantIndex();
+                    try {
+                        localStorage.setItem("event_participants", JSON.stringify(participants));
+                    } catch (cacheError) {
+                        console.warn("No se pudo actualizar la caché de participantes:", cacheError);
+                    }
+                    console.log("🟢 Creador apuntado automáticamente:", {
+                        event_id: data.id,
+                        user_id: currentUser.id
+                    });
+                }
 
-                        console.error(
-                            "⚠️ Error publicando en Discord:",
-                            discordError
-                        );
+                // Mostrar la actividad inmediatamente, sin esperar a Discord.
+                data.creator_name = currentProfile?.player_name || "Usuario";
+                events = events.filter(item => String(item.id) !== String(data.id));
+                events.push(data);
+                events.sort((a, b) => {
+                    const dateA = String(a.event_date || "") + " " + String(a.event_time || "");
+                    const dateB = String(b.event_date || "") + " " + String(b.event_time || "");
+                    return dateA.localeCompare(dateB);
+                });
+                try {
+                    localStorage.setItem("events", JSON.stringify(events));
+                } catch (cacheError) {
+                    console.warn("No se pudo actualizar la caché de eventos:", cacheError);
+                }
+                renderCalendar();
+                renderEvents();
 
-                    } else {
+                alert("✅ Actividad creada correctamente.");
 
-                        console.log(
-                            "📢 Discord respondió:",
-                            discordData
-                        );
-
+                // La miniatura y el aviso de Discord se procesan en segundo plano.
+                void (async () => {
+                    let discordThumbnailUrl = null;
+                    try {
+                        const discordThumbnailBase64 =
+                            await window.EventImageEditor?.exportDiscordThumbnail(data.id) || null;
+                        if (discordThumbnailBase64) {
+                            const { data: thumbnailData, error: thumbnailError } =
+                                await supabaseClient.functions.invoke("discord-event", {
+                                    body: {
+                                        action: "upload_thumbnail",
+                                        event_id: data.id,
+                                        thumbnail_base64: discordThumbnailBase64
+                                    }
+                                });
+                            if (thumbnailError) throw thumbnailError;
+                            discordThumbnailUrl = thumbnailData?.url || null;
+                        }
+                    } catch (imageError) {
+                        console.warn("⚠️ No se pudo preparar o subir la miniatura de Discord:", imageError);
                     }
 
-                } catch (discordError) {
-
-                    console.error(
-                        "⚠️ Error enviando a Discord:",
-                        discordError
-                    );
-
-                }
+                    try {
+                        const { data: discordData, error: discordError } =
+                            await supabaseClient.functions.invoke("discord-event", {
+                                body: {
+                                    ...data,
+                                    player_name: currentProfile?.player_name || null,
+                                    discord_thumbnail_url: discordThumbnailUrl
+                                }
+                            });
+                        if (discordError) {
+                            console.error("⚠️ Error publicando en Discord:", discordError);
+                        } else {
+                            console.log("📢 Discord respondió:", discordData);
+                        }
+                    } catch (discordError) {
+                        console.error("⚠️ Error enviando a Discord:", discordError);
+                    }
+                })();
             }
 
             // ========================================
@@ -2750,10 +2744,18 @@ if (participantError) {
             // RECARGAR EVENTOS
             // ========================================
 
-            await loadEvents();
             if (window.__calendarNewEventId) {
-                window.dispatchEvent(new CustomEvent("calendar:event-created", { detail: { eventId: window.__calendarNewEventId } }));
+                const createdEventId = window.__calendarNewEventId;
                 window.__calendarNewEventId = null;
+                window.dispatchEvent(new CustomEvent("calendar:event-created", { detail: { eventId: createdEventId } }));
+                // Sincronizar con Supabase en segundo plano; la tarjeta ya está visible.
+                void loadEvents().then(() => {
+                    window.dispatchEvent(new CustomEvent("calendar:event-created", { detail: { eventId: createdEventId } }));
+                }).catch(error => {
+                    console.warn("No se pudo sincronizar la lista tras crear la actividad:", error);
+                });
+            } else {
+                await loadEvents();
             }
 
         } catch (error) {
