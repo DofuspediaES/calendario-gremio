@@ -870,7 +870,7 @@ function rebuildParticipantIndex() {
 async function loadParticipants() {
     const { data, error } = await supabaseClient
         .from("event_participants")
-        .select("*,class_counts");
+        .select("*");
 
     if (error) {
         console.error("Error cargando participantes:", error);
