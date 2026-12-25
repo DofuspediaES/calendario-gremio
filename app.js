@@ -1891,7 +1891,7 @@ function renderEvents() {
             participant => {
 
                 const selectedCharacters=(participant.event_participant_characters||[]).map(item=>item.characters).filter(Boolean);
-                const characterSummary=selectedCharacters.length?`<div class="participant-characters">${selectedCharacters.map(c=>`<span><img src="${classIconUrl(c.class_key)}" alt="" onerror="this.style.display='none'"></span>`).join("")}</div>`:"";
+                const characterSummary=selectedCharacters.length?`<div class="participant-characters">${selectedCharacters.map(c=>`<img src="${classIconUrl(c.class_key)}" alt="" title="${escapeHTML(CLASS_NAMES[c.class_key]||"Clase")}" onerror="this.remove()">`).join("")}</div>`:"";
                 participantHTML += `
                     <div class="participant">
                         ✅ ${escapeHTML(participant.player_name || "Jugador")}
