@@ -2456,6 +2456,8 @@ if (addEventButton) {
         creatorSelectedCharacterIds = null;
         const creatorSummary = document.getElementById("creatorCharactersSummary");
         if (creatorSummary) creatorSummary.textContent = "Por defecto se incluirán todos tus personajes.";
+        const creatorButton = document.getElementById("creatorCharactersButton");
+        if (creatorButton) creatorButton.textContent = "Elegir personajes";
         const creatorOption = document.getElementById("creatorCharactersOption");
         if (creatorOption) creatorOption.hidden = false;
 
