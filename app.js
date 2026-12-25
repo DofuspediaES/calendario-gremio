@@ -2884,8 +2884,9 @@ function subscribeToRealtime() {
             'postgres_changes',
             { event: '*', schema: 'public', table: 'event_participants' },
             async (payload) => {
-                console.log("🔄 Cambio detectado en participantes, recargando...", payload);
-                await loadEvents();
+                console.log("🔄 Cambio detectado en participantes, actualizando lista...", payload);
+                await loadParticipants();
+                renderEvents();
             }
         )
         .on(
