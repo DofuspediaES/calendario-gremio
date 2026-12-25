@@ -114,6 +114,7 @@ let joinedEventIds = new Set();
 let currentUser = null;
 let currentProfile = null;
 let editingEventId = null;
+let creatorSelectedCharacterIds = null;
 
 // ============================================
 // FILTROS GLOBALES
@@ -2361,6 +2362,8 @@ function openEditModal(eventId) {
     if (!event) return;
 
     editingEventId = eventId;
+    const creatorOption = document.getElementById("creatorCharactersOption");
+    if (creatorOption) creatorOption.hidden = true;
 
     document.getElementById("eventName").value = event.name;
     document.getElementById("eventType").value = event.type;
@@ -2450,6 +2453,11 @@ if (addEventButton) {
         console.log("🟢 Abriendo formulario de nueva actividad.");
 
         editingEventId = null;
+        creatorSelectedCharacterIds = null;
+        const creatorSummary = document.getElementById("creatorCharactersSummary");
+        if (creatorSummary) creatorSummary.textContent = "Por defecto se incluirán todos tus personajes.";
+        const creatorOption = document.getElementById("creatorCharactersOption");
+        if (creatorOption) creatorOption.hidden = false;
 
         eventForm.reset();
 
@@ -2480,6 +2488,9 @@ if (closeModal) {
         console.log("🔴 Cerrando formulario.");
 
         editingEventId = null;
+        creatorSelectedCharacterIds = null;
+        const creatorOption = document.getElementById("creatorCharactersOption");
+        if (creatorOption) creatorOption.hidden = false;
 
         eventModal.classList.add("hidden");
 
@@ -2676,10 +2687,13 @@ if (eventForm) {
                     let creatorCharacterLinks = [];
                     try {
                         const creatorCharacters = await loadMyCharacters();
-                        if (creatorCharacters.length) {
+                        const selectedCreatorCharacters = creatorSelectedCharacterIds === null
+                            ? creatorCharacters
+                            : creatorCharacters.filter(character => creatorSelectedCharacterIds.includes(Number(character.id)));
+                        if (selectedCreatorCharacters.length) {
                             const { data: linkedCharacters, error: characterLinkError } = await supabaseClient
                                 .from("event_participant_characters")
-                                .insert(creatorCharacters.map(character => ({
+                                .insert(selectedCreatorCharacters.map(character => ({
                                     event_id: data.id,
                                     user_id: currentUser.id,
                                     character_id: character.id
@@ -3079,5 +3093,30 @@ console.log("✅ app.js llegó hasta el final");
 
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("manageCharactersButton")?.addEventListener("click", openCharactersManager);
+    document.getElementById("creatorCharactersButton")?.addEventListener("click", async () => {
+        const button = document.getElementById("creatorCharactersButton");
+        const summary = document.getElementById("creatorCharactersSummary");
+        if (!button) return;
+        button.disabled = true;
+        try {
+            const characters = await loadMyCharacters();
+            if (!characters.length) {
+                await openEventCharacterPicker();
+                return;
+            }
+            const initial = creatorSelectedCharacterIds === null ? characters.map(character => character.id) : creatorSelectedCharacterIds;
+            const selected = await openEventCharacterPicker(initial);
+            if (selected === null) return;
+            creatorSelectedCharacterIds = selected;
+            const selectedCharacters = characters.filter(character => selected.includes(Number(character.id)));
+            summary.textContent = selectedCharacters.length ? selectedCharacters.map(character => character.name + " (" + (CLASS_NAMES[character.class_key] || character.class_key) + ")").join(" · ") : "No llevarás personajes.";
+            button.textContent = "Editar selección";
+        } catch (error) {
+            console.error("No se pudo elegir los personajes del creador:", error);
+            alert(error.message || "No se pudieron cargar tus personajes.");
+        } finally {
+            button.disabled = false;
+        }
+    });
     initApp();
 });
