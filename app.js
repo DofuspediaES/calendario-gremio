@@ -847,7 +847,43 @@ async function loadEvents() {
     renderEvents();
 
     console.log("💾 Caché guardado:", events.length, "eventos");
+    void retryPendingDiscordPublications();
     console.timeEnd("⏱️ loadEvents");
+}
+
+// Reintentar publicaciones que fallaron después de guardar la actividad.
+const discordPublicationRetries = new Set();
+async function retryPendingDiscordPublications() {
+    if (!currentUser) return;
+    const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+    const pending = events.filter(event =>
+        event.user_id === currentUser.id &&
+        !event.discord_message_id &&
+        event.created_at &&
+        new Date(event.created_at).getTime() >= cutoff
+    );
+    for (const event of pending) {
+        const key = "discord-publication-retry-" + event.id;
+        if (discordPublicationRetries.has(String(event.id)) || sessionStorage.getItem(key) === "done") continue;
+        discordPublicationRetries.add(String(event.id));
+        try {
+            const { data, error } = await supabaseClient.functions.invoke("discord-event", {
+                body: { ...event, player_name: currentProfile?.player_name || event.creator_name || null }
+            });
+            if (error || data?.error || !data?.success) throw error || new Error(data?.message || data?.error || "Discord no confirmó la publicación.");
+            sessionStorage.setItem(key, "done");
+            console.log("📢 Publicación pendiente recuperada en Discord:", event.id);
+            const { data: refreshed } = await supabaseClient.from("events").select("*").eq("id", event.id).maybeSingle();
+            if (refreshed) {
+                events = events.map(item => String(item.id) === String(event.id) ? { ...item, ...refreshed } : item);
+                localStorage.setItem("events", JSON.stringify(events));
+            }
+        } catch (error) {
+            console.error("⚠️ No se pudo recuperar la publicación de Discord:", event.id, error);
+        } finally {
+            discordPublicationRetries.delete(String(event.id));
+        }
+    }
 }
 
 
