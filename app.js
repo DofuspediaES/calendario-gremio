@@ -1847,26 +1847,13 @@ function renderEvents(targetList = eventsList, onlyEventId = null) {
             event.timezone
         );
 
-        if (
-            currentViewFilter === "upcoming" &&
-            isPast
-        ) return false;
-
-        if (
-            currentViewFilter === "past" &&
-            !isPast
-        ) return false;
-
-        if (
-            currentViewFilter === "my_events" &&
-            (!isJoined(event.id) || isPast)
-        ) return false;
-
-        if (
-            currentCategoryFilter !== "all" &&
-            event.type !== currentCategoryFilter
-        ) {
-            return false;
+        // Al construir la ficha del popup, no aplicar los filtros de la lista:
+        // debe poder abrirse tanto desde el calendario como desde el historial.
+        if (onlyEventId === null) {
+            if (currentViewFilter === "upcoming" && isPast) return false;
+            if (currentViewFilter === "past" && !isPast) return false;
+            if (currentViewFilter === "my_events" && (!isJoined(event.id) || isPast)) return false;
+            if (currentCategoryFilter !== "all" && event.type !== currentCategoryFilter) return false;
         }
 
         return true;
