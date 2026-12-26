@@ -1540,7 +1540,7 @@ function openCalendarEventDetails(eventData) {
     const title = document.createElement('h2');
     title.textContent = eventData.name || 'Actividad';
     const subtitle = document.createElement('p');
-    subtitle.textContent = formatDate(eventData.event_date) + ' · ' + formatTime(eventData.event_time, eventData.event_date, eventData.timezone);
+    subtitle.textContent = formatDate(new Date(eventData.event_date + 'T12:00:00')) + ' · ' + formatTime(eventData.event_time, eventData.event_date, eventData.timezone);
     heading.append(title, subtitle);
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'calendar-event-modal-close'; close.setAttribute('aria-label','Cerrar'); close.textContent = '×';
@@ -1554,7 +1554,7 @@ function openCalendarEventDetails(eventData) {
         const type = document.createElement('div'); type.className = 'calendar-event-modal-type'; type.textContent = getEventIcon(eventData.type) + ' ' + (eventData.type || 'Actividad');
         const description = document.createElement('p'); description.className = 'calendar-event-modal-description'; description.textContent = eventData.description || 'Sin descripción adicional.';
         const details = document.createElement('div'); details.className = 'calendar-event-modal-facts';
-        [[ 'FECHA', formatDate(eventData.event_date) ], [ 'HORA', formatTime(eventData.event_time, eventData.event_date, eventData.timezone) ], [ 'CUPOS', String(eventData.capacity || 'Sin límite') ], [ 'CREADOR', eventData.creator_name || 'No especificado' ]].forEach(([label,value]) => { const item=document.createElement('div'); item.className='calendar-event-modal-fact'; const small=document.createElement('span'); small.textContent=label; const strong=document.createElement('strong'); strong.textContent=value; item.append(small,strong); details.appendChild(item); });
+        [[ 'FECHA', formatDate(new Date(eventData.event_date + 'T12:00:00')) ], [ 'HORA', formatTime(eventData.event_time, eventData.event_date, eventData.timezone) ], [ 'CUPOS', String(eventData.capacity || 'Sin límite') ], [ 'CREADOR', eventData.creator_name || 'No especificado' ]].forEach(([label,value]) => { const item=document.createElement('div'); item.className='calendar-event-modal-fact'; const small=document.createElement('span'); small.textContent=label; const strong=document.createElement('strong'); strong.textContent=value; item.append(small,strong); details.appendChild(item); });
         content.append(type, details, description);
     }
     panel.append(header, content); overlay.appendChild(panel); document.body.appendChild(overlay);
