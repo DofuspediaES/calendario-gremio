@@ -1528,41 +1528,22 @@ function escapeHTML(
 // ============================================
 
 function openCalendarEventDetails(eventData) {
-    const existing = document.querySelector('.event-card[data-event-id="' + String(eventData.id) + '"]');
-    const overlay = document.createElement('div');
-    overlay.className = 'calendar-event-modal';
-    overlay.id = 'calendarEventModal';
-    const panel = document.createElement('div');
-    panel.className = 'calendar-event-modal-panel';
-    const header = document.createElement('div');
-    header.className = 'calendar-event-modal-header';
-    const heading = document.createElement('div');
-    const title = document.createElement('h2');
-    title.textContent = eventData.name || 'Actividad';
-    const subtitle = document.createElement('p');
-    subtitle.textContent = formatDate(new Date(eventData.event_date + 'T12:00:00')) + ' · ' + formatTime(eventData.event_time, eventData.event_date, eventData.timezone);
-    heading.append(title, subtitle);
-    const close = document.createElement('button');
-    close.type = 'button'; close.className = 'calendar-event-modal-close'; close.setAttribute('aria-label','Cerrar'); close.textContent = '×';
-    header.append(heading, close);
-    const content = document.createElement('div'); content.className = 'calendar-event-modal-body';
-    if (existing) {
-        const copy = existing.cloneNode(true);
-        copy.classList.add('calendar-event-modal-card');
-        content.appendChild(copy);
-    } else {
-        const type = document.createElement('div'); type.className = 'calendar-event-modal-type'; type.textContent = getEventIcon(eventData.type) + ' ' + (eventData.type || 'Actividad');
-        const description = document.createElement('p'); description.className = 'calendar-event-modal-description'; description.textContent = eventData.description || 'Sin descripción adicional.';
-        const details = document.createElement('div'); details.className = 'calendar-event-modal-facts';
-        [[ 'FECHA', formatDate(new Date(eventData.event_date + 'T12:00:00')) ], [ 'HORA', formatTime(eventData.event_time, eventData.event_date, eventData.timezone) ], [ 'CUPOS', String(eventData.capacity || 'Sin límite') ], [ 'CREADOR', eventData.creator_name || 'No especificado' ]].forEach(([label,value]) => { const item=document.createElement('div'); item.className='calendar-event-modal-fact'; const small=document.createElement('span'); small.textContent=label; const strong=document.createElement('strong'); strong.textContent=value; item.append(small,strong); details.appendChild(item); });
-        content.append(type, details, description);
-    }
-    panel.append(header, content); overlay.appendChild(panel); document.body.appendChild(overlay);
-    const closeModal = () => { overlay.remove(); document.removeEventListener('keydown', onKeyDown); };
-    const onKeyDown = e => { if (e.key === 'Escape') closeModal(); };
-    close.addEventListener('click', closeModal); overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); }); document.addEventListener('keydown', onKeyDown);
-    content.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => { if (overlay.isConnected) closeModal(); }, 0); });
-    close.focus();
+    const overlay=document.createElement("div");overlay.className="calendar-event-modal";overlay.id="calendarEventModal";
+    const panel=document.createElement("div");panel.className="calendar-event-modal-panel";
+    const header=document.createElement("div");header.className="calendar-event-modal-header";
+    const heading=document.createElement("div"),title=document.createElement("h2"),subtitle=document.createElement("p");
+    title.textContent=eventData.name||"Actividad";subtitle.textContent=formatDate(new Date(eventData.event_date+"T12:00:00"))+" · "+formatTime(eventData.event_time,eventData.event_date,eventData.timezone);heading.append(title,subtitle);
+    const close=document.createElement("button");close.type="button";close.className="calendar-event-modal-close";close.setAttribute("aria-label","Cerrar");close.textContent="×";header.append(heading,close);
+    const content=document.createElement("div");content.className="calendar-event-modal-body";
+    const source=document.createElement("div");renderEvents(source,Number(eventData.id));
+    const original=source.querySelector('.event-card[data-event-id="'+String(eventData.id)+'"]');
+    if(original){const copy=original.cloneNode(true);copy.classList.add("calendar-event-modal-card");content.appendChild(copy);const inline=copy.querySelector("[data-inline-results]");if(inline)void renderInlineEventResults(eventData.id,inline);}
+    else{const fallback=document.createElement("p");fallback.className="calendar-event-modal-description";fallback.textContent=eventData.description||"No se pudo cargar la ficha de esta actividad.";content.appendChild(fallback);}
+    panel.append(header,content);overlay.appendChild(panel);document.body.appendChild(overlay);
+    const closeModal=()=>{overlay.remove();document.removeEventListener("keydown",onKeyDown);};
+    const onKeyDown=e=>{if(e.key==="Escape")closeModal();};
+    close.addEventListener("click",closeModal);overlay.addEventListener("click",e=>{if(e.target===overlay)closeModal();});document.addEventListener("keydown",onKeyDown);
+    content.addEventListener("click",e=>{if(e.target.closest("button"))setTimeout(()=>{if(overlay.isConnected)closeModal();},0);});close.focus();
 }
 function renderCalendar() {
 
@@ -1850,13 +1831,15 @@ const EVENT_TYPE_NAMES = {
     other: "Otros"
 };
 
-function renderEvents() {
+function renderEvents(targetList = eventsList, onlyEventId = null) {
 
-    if (!eventsList) return;
+    if (!targetList) return;
 
-    eventsList.innerHTML = "";
+    targetList.innerHTML = "";
 
     const filteredEvents = events.filter(event => {
+
+        if (onlyEventId !== null && Number(event.id) !== Number(onlyEventId)) return false;
 
         const isPast = isPastEvent(
             event.event_date,
@@ -1910,7 +1893,7 @@ function renderEvents() {
                 "No hay eventos pasados en el historial.";
         }
 
-        eventsList.innerHTML = `
+        targetList.innerHTML = `
             <div style="text-align: center; padding: 40px; color: #888;">
                 <p style="font-size: 1.1rem;">
                     ${emptyMessage}
@@ -2258,7 +2241,7 @@ function renderEvents() {
         `;
 
 
-        eventsList.appendChild(card);
+        targetList.appendChild(card);
         const inlineResults=document.createElement("div");inlineResults.className="event-inline-results";inlineResults.dataset.inlineResults=String(event.id);card.appendChild(inlineResults);void renderInlineEventResults(event.id,inlineResults);
 
     });
