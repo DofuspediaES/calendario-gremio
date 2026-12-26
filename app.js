@@ -1527,6 +1527,43 @@ function escapeHTML(
 // SEGÚN LA ZONA HORARIA DEL LECTOR
 // ============================================
 
+function openCalendarEventDetails(eventData) {
+    const existing = document.querySelector('.event-card[data-event-id="' + String(eventData.id) + '"]');
+    const overlay = document.createElement('div');
+    overlay.className = 'calendar-event-modal';
+    overlay.id = 'calendarEventModal';
+    const panel = document.createElement('div');
+    panel.className = 'calendar-event-modal-panel';
+    const header = document.createElement('div');
+    header.className = 'calendar-event-modal-header';
+    const heading = document.createElement('div');
+    const title = document.createElement('h2');
+    title.textContent = eventData.name || 'Actividad';
+    const subtitle = document.createElement('p');
+    subtitle.textContent = formatDate(eventData.event_date) + ' · ' + formatTime(eventData.event_time, eventData.event_date, eventData.timezone);
+    heading.append(title, subtitle);
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'calendar-event-modal-close'; close.setAttribute('aria-label','Cerrar'); close.textContent = '×';
+    header.append(heading, close);
+    const content = document.createElement('div'); content.className = 'calendar-event-modal-body';
+    if (existing) {
+        const copy = existing.cloneNode(true);
+        copy.classList.add('calendar-event-modal-card');
+        content.appendChild(copy);
+    } else {
+        const type = document.createElement('div'); type.className = 'calendar-event-modal-type'; type.textContent = getEventIcon(eventData.type) + ' ' + (eventData.type || 'Actividad');
+        const description = document.createElement('p'); description.className = 'calendar-event-modal-description'; description.textContent = eventData.description || 'Sin descripción adicional.';
+        const details = document.createElement('div'); details.className = 'calendar-event-modal-facts';
+        [[ 'FECHA', formatDate(eventData.event_date) ], [ 'HORA', formatTime(eventData.event_time, eventData.event_date, eventData.timezone) ], [ 'CUPOS', String(eventData.capacity || 'Sin límite') ], [ 'CREADOR', eventData.creator_name || 'No especificado' ]].forEach(([label,value]) => { const item=document.createElement('div'); item.className='calendar-event-modal-fact'; const small=document.createElement('span'); small.textContent=label; const strong=document.createElement('strong'); strong.textContent=value; item.append(small,strong); details.appendChild(item); });
+        content.append(type, details, description);
+    }
+    panel.append(header, content); overlay.appendChild(panel); document.body.appendChild(overlay);
+    const closeModal = () => { overlay.remove(); document.removeEventListener('keydown', onKeyDown); };
+    const onKeyDown = e => { if (e.key === 'Escape') closeModal(); };
+    close.addEventListener('click', closeModal); overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); }); document.addEventListener('keydown', onKeyDown);
+    content.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => { if (overlay.isConnected) closeModal(); }, 0); });
+    close.focus();
+}
 function renderCalendar() {
 
     if (!calendar) {
@@ -1740,6 +1777,12 @@ function renderCalendar() {
                     <span class="calendar-event-icon">${getEventIcon(event.type)}</span>
                     <span class="calendar-event-name">${escapeHTML(event.name)}</span>
                 `;
+                eventElement.setAttribute('role', 'button');
+                eventElement.setAttribute('tabindex', '0');
+                eventElement.setAttribute('aria-label', 'Ver actividad: ' + event.name);
+                const openDetails = () => openCalendarEventDetails(event);
+                eventElement.addEventListener('click', openDetails);
+                eventElement.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(); } });
                 dayElement.appendChild(eventElement);
             });
 
